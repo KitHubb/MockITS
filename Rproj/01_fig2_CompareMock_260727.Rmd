@@ -38,7 +38,7 @@ This Rmd processes one completed ITSdetector run and compares two taxonomy versi
 ```{r load-packages-paths}
 
 library(tidyverse)
-library(qiime2R)
+# library(qiime2R)
 library(ggplot2)
 library(ggh4x)
 library(vegan)
@@ -52,68 +52,68 @@ library(scales)
 
 ```{r}
 
-project_dir <- "/data/home2/ksy/260724_GutMyco_Fungal_Mock_Paper"
-rproj_dir <- file.path(project_dir, "Rproj")
-
-analysis_dir <- file.path(rproj_dir, "Output", "fig2")
-table_dir <- file.path(analysis_dir, "tables")
-figure_dir <- file.path(analysis_dir, "figures")
-
-dir.create(table_dir, recursive = TRUE, showWarnings = FALSE)
-dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
+# project_dir <- "/data/home2/ksy/260724_GutMyco_Fungal_Mock_Paper"
+# rproj_dir <- file.path(project_dir, "Rproj")
+# 
+# analysis_dir <- file.path(rproj_dir, "Output", "fig2")
+# table_dir <- file.path(analysis_dir, "tables")
+# figure_dir <- file.path(analysis_dir, "figures")
+# 
+# dir.create(table_dir, recursive = TRUE, showWarnings = FALSE)
+# dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
 ```
 
 
 ## 2) Raw data path
 ```{r}
-run_tbl <- tibble::tribble(
-  ~run_id,                                      ~preprocess_method, ~read_strategy, ~preprocess_dir, ~read_dir,
-  "fig4_q30_PE_itsxpress_unite_blast_top1_rescue", "ITSxpress",     "PE",           "itsxpress",     "paired",
-  "fig4_q30_SE_itsxpress_unite_blast_top1_rescue", "ITSxpress",     "SE",           "itsxpress",     "single",
-  "fig4_q30_PE_cutadapt_unite_blast_top1_rescue",  "Cutadapt",      "PE",           "cutadapt",      "paired",
-  "fig4_q30_SE_cutadapt_unite_blast_top1_rescue",  "Cutadapt",      "SE",           "cutadapt",      "single"
-) |>
-  dplyr::mutate(
-    run_dir = file.path(project_dir, "Output", run_id),
-    pipeline = "ITSdetector",
-    Paired = read_strategy,
-    Trimm = preprocess_method,
-    table_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "table.qza"),
-    repseq_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "repseq.qza"),
-    denoising_stats_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "denoising_stats.qza"),
-    taxonomy_custom = file.path(run_dir, "taxonomy_blast", preprocess_dir, read_dir, "CustomDB", "taxonomy.tsv"),
-    taxonomy_custom_evidence = file.path(run_dir, "taxonomy_blast", preprocess_dir, read_dir, "CustomDB", "taxonomy_customdb_evidence.tsv"),
-    cleanup_qc_summary = file.path(run_dir, "cleanup_qc", "cleanup_qc_summary.tsv")
-  )
-
-
-sample_metadata_path <- file.path(project_dir, "Input", "metadata_mock_stool_and_mock_260724.tsv")
-
-path_check <- run_tbl |>
-  dplyr::select(
-    run_id,
-    table_qza,
-    taxonomy_custom,
-    taxonomy_custom_evidence
-  ) |>
-  tidyr::pivot_longer(
-    cols = -run_id,
-    names_to = "file_key",
-    values_to = "path"
-  ) |>
-  dplyr::bind_rows(
-    tibble::tibble(
-      run_id = "metadata",
-      file_key = "sample_metadata",
-      path = sample_metadata_path
-    )
-  ) |>
-  dplyr::mutate(exists = file.exists(path))
-
-missing_required <- path_check |>
-  dplyr::filter(!exists)
-
-missing_required
+# run_tbl <- tibble::tribble(
+#   ~run_id,                                      ~preprocess_method, ~read_strategy, ~preprocess_dir, ~read_dir,
+#   "fig4_q30_PE_itsxpress_unite_blast_top1_rescue", "ITSxpress",     "PE",           "itsxpress",     "paired",
+#   "fig4_q30_SE_itsxpress_unite_blast_top1_rescue", "ITSxpress",     "SE",           "itsxpress",     "single",
+#   "fig4_q30_PE_cutadapt_unite_blast_top1_rescue",  "Cutadapt",      "PE",           "cutadapt",      "paired",
+#   "fig4_q30_SE_cutadapt_unite_blast_top1_rescue",  "Cutadapt",      "SE",           "cutadapt",      "single"
+# ) |>
+#   dplyr::mutate(
+#     run_dir = file.path(project_dir, "Output", run_id),
+#     pipeline = "ITSdetector",
+#     Paired = read_strategy,
+#     Trimm = preprocess_method,
+#     table_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "table.qza"),
+#     repseq_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "repseq.qza"),
+#     denoising_stats_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "denoising_stats.qza"),
+#     taxonomy_custom = file.path(run_dir, "taxonomy_blast", preprocess_dir, read_dir, "CustomDB", "taxonomy.tsv"),
+#     taxonomy_custom_evidence = file.path(run_dir, "taxonomy_blast", preprocess_dir, read_dir, "CustomDB", "taxonomy_customdb_evidence.tsv"),
+#     cleanup_qc_summary = file.path(run_dir, "cleanup_qc", "cleanup_qc_summary.tsv")
+#   )
+# 
+# 
+# sample_metadata_path <- file.path(project_dir, "Input", "metadata_mock_stool_and_mock_260724.tsv")
+# 
+# path_check <- run_tbl |>
+#   dplyr::select(
+#     run_id,
+#     table_qza,
+#     taxonomy_custom,
+#     taxonomy_custom_evidence
+#   ) |>
+#   tidyr::pivot_longer(
+#     cols = -run_id,
+#     names_to = "file_key",
+#     values_to = "path"
+#   ) |>
+#   dplyr::bind_rows(
+#     tibble::tibble(
+#       run_id = "metadata",
+#       file_key = "sample_metadata",
+#       path = sample_metadata_path
+#     )
+#   ) |>
+#   dplyr::mutate(exists = file.exists(path))
+# 
+# missing_required <- path_check |>
+#   dplyr::filter(!exists)
+# 
+# missing_required
 # if (nrow(missing_required) > 0) {
 #   stop("Missing required input files:\n", paste(missing_required$path, collapse = "\n"))
 # }
@@ -149,7 +149,7 @@ expected_truth <- dplyr::bind_rows(
 )
 
 
-readr::write_tsv(expected_truth, file.path(table_dir, "expected_mock_composition.tsv"))
+# readr::write_tsv(expected_truth, file.path(table_dir, "expected_mock_composition.tsv"))
 
 ```
 
@@ -202,9 +202,7 @@ harmonize_taxon <- function(x, rank = "Species") {
 
   dplyr::case_when(
     rank == "Species" & x1 %in% c("Candida_glabrata", "Nakaseomyces_glabrata") ~ "Nakaseomyces_glabratus",
-    # rank == "Species" & x1 %in% c("Cryptococcus_neoformans_var_grubii", "Cryptococcus_neoformans_var._grubii") ~ "Cryptococcus_neoformans",
     rank == "Species" & x1 == "Penicillium notatum" ~ "Penicillium_chrysogenum",
-    # rank == "Species" & x1 == "Trichophyton_mentagrophytes" ~ "Trichophyton_interdigitale",
     TRUE ~ x1
   )
 }
@@ -443,67 +441,67 @@ plot_bar <-
 # 5. Load and prepare data
 
 ```{r prepare-data}
-sample_metadata <-
-  readr::read_tsv(sample_metadata_path, show_col_types = FALSE) |>
-  standardize_metadata()
-
-read_one_run <- function(run_row) {
-  feature_table_i <- qiime2R::read_qza(run_row$table_qza)$data
-  
-  taxonomy_custom_i <-
-    read_taxonomy_table(run_row$taxonomy_custom, "CustomDB BLAST") |>
-    dplyr::mutate(run_id = run_row$run_id)
-  
-  taxonomy_all_i <- taxonomy_custom_i |>
-    dplyr::mutate(
-      preprocess_method = run_row$preprocess_method,
-      read_strategy = run_row$read_strategy,
-      Paired = run_row$Paired,
-      Trimm = run_row$Trimm
-    )
-  
-  
-feature_long_i <-
-    feature_table_to_long(feature_table_i, unique(taxonomy_all_i$feature_id)) |>
-    dplyr::left_join(sample_metadata, by = "sample_id") |>
-    dplyr::mutate(
-      run_id = run_row$run_id,
-      pipeline = run_row$pipeline,
-      preprocess_method = run_row$preprocess_method,
-      read_strategy = run_row$read_strategy,
-      Paired = run_row$Paired,
-      Trimm = run_row$Trimm
-    )
-  
-  sample_depth_i <- feature_long_i |>
-    dplyr::group_by(run_id, sample_id, preprocess_method, read_strategy) |>
-    dplyr::summarise(total_reads = sum(count, na.rm = TRUE),
-                     .groups = "drop")
-  
-  list(
-    taxonomy_all = taxonomy_all_i,
-    feature_long = feature_long_i,
-    sample_depth = sample_depth_i
-  )
-}
-
-loaded_runs <- run_tbl |>
-  split(seq_len(nrow(run_tbl))) |>
-  purrr::map(read_one_run)
-
-taxonomy_all <- loaded_runs |>
-  purrr::map("taxonomy_all") |>
-  dplyr::bind_rows()
-
-feature_long <- loaded_runs |>
-  purrr::map("feature_long") |>
-  dplyr::bind_rows()
-
-sample_depth <- loaded_runs |>
-  purrr::map("sample_depth") |>
-  dplyr::bind_rows()
-
-
+# sample_metadata <-
+#   readr::read_tsv(sample_metadata_path, show_col_types = FALSE) |>
+#   standardize_metadata()
+# 
+# read_one_run <- function(run_row) {
+#   feature_table_i <- qiime2R::read_qza(run_row$table_qza)$data
+#   
+#   taxonomy_custom_i <-
+#     read_taxonomy_table(run_row$taxonomy_custom, "CustomDB BLAST") |>
+#     dplyr::mutate(run_id = run_row$run_id)
+#   
+#   taxonomy_all_i <- taxonomy_custom_i |>
+#     dplyr::mutate(
+#       preprocess_method = run_row$preprocess_method,
+#       read_strategy = run_row$read_strategy,
+#       Paired = run_row$Paired,
+#       Trimm = run_row$Trimm
+#     )
+#   
+#   
+# feature_long_i <-
+#     feature_table_to_long(feature_table_i, unique(taxonomy_all_i$feature_id)) |>
+#     dplyr::left_join(sample_metadata, by = "sample_id") |>
+#     dplyr::mutate(
+#       run_id = run_row$run_id,
+#       pipeline = run_row$pipeline,
+#       preprocess_method = run_row$preprocess_method,
+#       read_strategy = run_row$read_strategy,
+#       Paired = run_row$Paired,
+#       Trimm = run_row$Trimm
+#     )
+#   
+#   sample_depth_i <- feature_long_i |>
+#     dplyr::group_by(run_id, sample_id, preprocess_method, read_strategy) |>
+#     dplyr::summarise(total_reads = sum(count, na.rm = TRUE),
+#                      .groups = "drop")
+#   
+#   list(
+#     taxonomy_all = taxonomy_all_i,
+#     feature_long = feature_long_i,
+#     sample_depth = sample_depth_i
+#   )
+# }
+# 
+# loaded_runs <- run_tbl |>
+#   split(seq_len(nrow(run_tbl))) |>
+#   purrr::map(read_one_run)
+# 
+# taxonomy_all <- loaded_runs |>
+#   purrr::map("taxonomy_all") |>
+#   dplyr::bind_rows()
+# 
+# feature_long <- loaded_runs |>
+#   purrr::map("feature_long") |>
+#   dplyr::bind_rows()
+# 
+# sample_depth <- loaded_runs |>
+#   purrr::map("sample_depth") |>
+#   dplyr::bind_rows()
+# 
+# 
 # readr::write_tsv(taxonomy_all,
 #                  file.path(table_dir, "taxonomy_all_runs_used.tsv"))
 # readr::write_tsv(feature_long,
@@ -515,10 +513,11 @@ sample_depth <- loaded_runs |>
 
 ```{r}
 # Sun Jul 26 00:14:05 2026 ------------------------------
+# Mon Jul 27 16:09:22 2026 ------------------------------
 
-taxonomy_all <-   readr::read_tsv("./Output/fig4_pilot_all4_corrected4/tables/taxonomy_all_runs_used.tsv")
-feature_long <-   readr::read_tsv("./Output/fig4_pilot_all4_corrected4/tables/feature_table_asv_long_all_runs.tsv")
-sample_depth <-   readr::read_tsv("./Output/fig4_pilot_all4_corrected4/tables/sample_depth_all_runs.tsv")
+taxonomy_all <-   readr::read_tsv("./Output/fig2/tables/taxonomy_all_runs_used.tsv")
+feature_long <-   readr::read_tsv("./Output/fig2/tables/feature_table_asv_long_all_runs.tsv")
+sample_depth <-   readr::read_tsv("./Output/fig2/tables/sample_depth_all_runs.tsv")
 
 
 ```
@@ -682,8 +681,10 @@ benchmark_long_genus <- benchmark_long |>
 ```
 
 # 7. Figure2A: Species-level taxa plot
-## Original Plot 
 
+
+
+## Species
 ```{R}
 
 
@@ -781,26 +782,26 @@ plot_df <- benchmark_long_species |>
   ) |>
   dplyr::group_by(
     run_id, sample_id, Xaxis, DNA_kit, replicate, matrix_type,
-    taxonomy_method, BLAST, Trimm, Paired, Species2
+    taxonomy_method, BLAST, Trimm, Paired, Species2, Genus
   ) |>
   dplyr::summarise(
     relative_abundance = sum(relative_abundance, na.rm = TRUE),
     .groups = "drop"
   )
 
-readr::write_tsv(observed_mock_taxa, file.path(table_dir, "figure1_observed_mock_taxa.tsv"))
-readr::write_tsv(taxon_color_df, file.path(table_dir, "figure1_taxa_color_table.tsv"))
-readr::write_tsv(plot_df, file.path(table_dir, "figure1_species_taxa_plot_data.tsv"))
+# readr::write_tsv(observed_mock_taxa, file.path(table_dir, "figure1_observed_mock_taxa.tsv"))
+# readr::write_tsv(taxon_color_df, file.path(table_dir, "figure1_taxa_color_table.tsv"))
+# readr::write_tsv(plot_df, file.path(table_dir, "figure1_species_taxa_plot_data.tsv"))
 ```
 
 
 
 ```{r}
 
-
+# 
 p_taxa <- ggplot2::ggplot(
   plot_df,
-  ggplot2::aes(x = sample_id, y = relative_abundance, fill = Species2)
+  ggplot2::aes(x = sample_id, y = relative_abundance, fill = Genus)
 ) +
   ggplot2::geom_col(width = 0.95) +
   ggplot2::scale_fill_manual(values = tax_col, drop = FALSE) +
@@ -841,9 +842,6 @@ p_taxa
 
 
 
-
-
-
 # 8. Figure2B: Ground-truth accuracy metrics
 
 ```{r}
@@ -867,8 +865,8 @@ metric_levels_keep <- c(
 metrics_main <- calc_metrics(benchmark_long, threshold_value = 0, threshold_label = "count_gt_0")
 metrics_sensitivity <- calc_metrics(benchmark_long, threshold_value = 0, threshold_label = "relative_abundance_ge_0")
 
-readr::write_tsv(metrics_main, file.path(table_dir, "benchmark_metrics_main_count_gt_0.tsv"))
-readr::write_tsv(metrics_sensitivity, file.path(table_dir, "benchmark_metrics_sensitivity_ra_ge_0.tsv"))
+# readr::write_tsv(metrics_main, file.path(table_dir, "benchmark_metrics_main_count_gt_0.tsv"))
+# readr::write_tsv(metrics_sensitivity, file.path(table_dir, "benchmark_metrics_sensitivity_ra_ge_0.tsv"))
 
 # Species level 지표만 선택하고 분석 조건 순서를 지정
 meta2 <- metrics_main |>
@@ -970,10 +968,12 @@ p_metrics <- ggplot2::ggplot(
   ggh4x::facet_wrap2(
     ggplot2::vars(metric, Method),
     nrow = 2,
-    scales = "free_y",
+    scales = "free_x",
     strip = ggh4x::strip_nested()
   ) +
   ggplot2::labs(x = NULL, y = NULL) +
+    ggplot2::lims(y = c(0, 1)) +
+
   ggplot2::theme_classic(base_size = 12) +
   ggplot2::theme(
     legend.position = "none",
@@ -987,9 +987,9 @@ p_metrics <- ggplot2::ggplot(
   )
 p_metrics
 
-ggplot2::ggsave(file.path(figure_dir, "figure2_customdb_kit_accuracy_metrics_barplot.png"), p_metrics, width = 12, height = 8, 
-                dpi = 300)
-ggplot2::ggsave(file.path(figure_dir, "figure2_customdb_kit_accuracy_metrics_barplot.pdf"), p_metrics, width = 12, height = 8)
+# ggplot2::ggsave(file.path(figure_dir, "figure2_customdb_kit_accuracy_metrics_barplot.png"), p_metrics, width = 12, height = 8, 
+#                 dpi = 300)
+# ggplot2::ggsave(file.path(figure_dir, "figure2_customdb_kit_accuracy_metrics_barplot.pdf"), p_metrics, width = 12, height = 8)
 ```
 
 # 9. Figure4C: Random forest importance and PERMANOVA R²
@@ -1015,22 +1015,21 @@ plot_effect <- function(df) {
 ```{r , fig.width=11, fig.height=7}
 
 ## Machine learning 기반 확인 
-rf_r2_out <- make_rf_importance(meta2, "R2")
+# rf_r2_out <- make_rf_importance(meta2, "R2")
 rf_f1_out <- make_rf_importance(meta2, "F1")
 
-
-rf_r2 <- rf_r2_out$model
+# rf_r2 <- rf_r2_out$model
 rf_f1 <- rf_f1_out$model
 
-importance_r2.1 <- rf_r2_out$importance
+# importance_r2.1 <- rf_r2_out$importance
 importance_f1.1 <- rf_f1_out$importance
 
 
 importance_all <- dplyr::bind_rows(
-  # importance_r2.1 |> dplyr::mutate(outcome = "R²"),
+  importance_r2.1 |> dplyr::mutate(outcome = "R²"),
   importance_f1.1 |> dplyr::mutate(outcome = "F1-score")
 )
-readr::write_tsv(importance_all, file.path(table_dir, "rf_importance_combined.tsv"))
+# readr::write_tsv(importance_all, file.path(table_dir, "rf_importance_combined.tsv"))
 ```
 
 ## 3) PERMANOVA
@@ -1067,19 +1066,34 @@ per_res <- vegan::adonis2(
   formula = stats::as.formula(paste("dist_matrix ~", paste(perma_vars, collapse = " + "))),
   data = perma_meta,
   permutations = 9999,
-  by = "margin", 
+  by = "margin",
   strata = perma_meta$sample_id
 )
 
-## 결과 정리 
+per_res
+#          Df SumOfSqs      R2       F Pr(>F)    
+# DNA_kit   2 0.013115 0.38272 14.3660 0.0001 ***
+# Paired    1 0.000345 0.01007  0.7560 0.0058 ** 
+# Trimm     1 0.001180 0.03444  2.5852 0.0001 ***
+# Residual 43 0.019628 0.57277                   
+# Total    47 0.034268 1.00000 
+```
+
+보정 추가 
+```{r}
+## 결과 정리
+# Thu Jul 30 14:36:02 2026 ------------------------------
+
 perma_out <- per_res |>
   as.data.frame() |>
   tibble::rownames_to_column("Variable") |>
   dplyr::filter(!Variable %in% c("Residual", "Total")) |>
-  dplyr::rename(p_value = `Pr(>F)`)
+  dplyr::rename(p_value = `Pr(>F)`) %>% 
+  dplyr::mutate(q_value = p.adjust(p_value, "BH"))
 
-readr::write_tsv(perma_out, file.path(table_dir, "permanova_R2.tsv"))
+# readr::write_tsv(perma_out, file.path(table_dir, "permanova_R2.tsv"))
 
+readr::write_tsv(perma_out, "./Output/fig2/tables/permanova_R2.tsv")
 
 
 ```
@@ -1109,17 +1123,16 @@ p_fig4c
 
 # 10. Combined figure
 
-```{r combined-figure, fig.width=12, fig.height=12}
-fig_combined <- p_taxa /
+```{r combined-figure, fig.width=12, fig.height=8}
+fig_combined <- # p_taxa /
   p_metrics /
   p_fig4c +
-  patchwork::plot_layout(heights = c(1.2, 1.4, 0.7)) 
+  patchwork::plot_layout(heights = c(1.5, 0.6)) 
 
 fig_combined
 
-ggplot2::ggsave(file.path(figure_dir, "figure2.png"), fig_combined, width = 12, height = 12, 
-                dpi = 300)
-ggplot2::ggsave(file.path(figure_dir, "figure2.pdf"), fig_combined, width = 12, height = 12)
+# ggplot2::ggsave(file.path(figure_dir, "figure2.png"), fig_combined, width = 12, height = 8, dpi = 300)
+# ggplot2::ggsave(file.path(figure_dir, "figure2.pdf"), fig_combined, width = 12, height = 12)
 ```
 
 
@@ -1133,3 +1146,260 @@ sessionInfo()
 
 
 
+# 12. save plot 
+```{r}
+
+
+
+# devtools::install_github("JBUH-skin-microbiome/jbsmRpackage")
+
+library(jbsmRpackage)
+library(officer)
+library(rvg)
+
+path = "./Output/fig2/"
+
+pptx_name = "figure.pptx"
+pptx_path = paste0(path, pptx_name)
+
+make_pptx(pptx_path)
+list.files(path)
+
+# Figure 2A
+editable_graph <- dml(ggobj = fig_combined)
+read_pptx( pptx_path) %>%
+add_slide("Title and Content","Office Theme") %>%
+ph_with(editable_graph,
+        location = ph_location(left=0, top=0,
+                                width = 10, height = 8,
+                               bg="transparent")) %>%
+  print(target = pptx_path)
+
+```
+
+
+
+
+
+# 12. save plot 
+```{r}
+# devtools::install_github("JBUH-skin-microbiome/jbsmRpackage")
+
+library(jbsmRpackage)
+library(officer)
+library(rvg)
+
+path = "./Output/fig2/"
+
+pptx_name = "figure.pptx"
+pptx_path = paste0(path, pptx_name)
+
+make_pptx(pptx_path)
+list.files(path)
+
+```
+
+
+```{r}
+editable_graph <- dml(ggobj = fig_combined)
+read_pptx( pptx_path) %>%
+add_slide("Title and Content","Office Theme") %>%
+ph_with(editable_graph,
+        location = ph_location(left=0, top=0,
+                                width = 15, height = 12,
+                               bg="transparent")) %>%
+  print(target = pptx_path)
+
+```
+
+
+# Supple 
+```{r}
+
+# Mock community의 genus 순서를 지정
+genus_order <- c(
+  "Aspergillus",
+  "Candida",
+  "Cryptococcus",
+  "Cutaneotrichosporon",
+  "Fusarium",
+  "Malassezia",
+  "Nakaseomyces",
+  "Penicillium",
+  "Saccharomyces",
+  "Trichophyton"
+)
+
+# DNA extraction kit 순서를 지정
+kit_order <- c(
+  "DNeasy",
+  "QIAamp",
+  "Zymo"
+)
+
+# 기대 상대풍부도를 10%로 지정
+expected_abundance <- 0.10
+
+# Species-level 행을 sample별 genus 수준으로 합산
+genus_bias_df <- plot_df |>
+  dplyr::filter(matrix_type != "Ground truth",
+                DNA_kit %in% kit_order,
+                Genus %in% genus_order) |>
+  dplyr::group_by(run_id,
+                  sample_id,
+                  DNA_kit,
+                  replicate,
+                  taxonomy_method,
+                  BLAST,
+                  Trimm,
+                  Paired,
+                  Genus) |>
+  dplyr::summarise(
+    relative_abundance = sum(relative_abundance, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  dplyr::mutate(
+    expected_abundance = expected_abundance,
+    bias = relative_abundance - expected_abundance,
+    absolute_bias = abs(bias),
+    fold_change = dplyr::if_else(
+      expected_abundance > 0,
+      relative_abundance / expected_abundance,
+      NA_real_
+    ),
+    Genus = factor(Genus, levels = genus_order),
+    DNA_kit = factor(DNA_kit, levels = kit_order)
+  )
+
+# ITSxpress-SE 및 UNITE+BLAST 결과만 선택
+genus_bias_itsx_se <- genus_bias_df |>
+  dplyr::filter(
+    Trimm == "ITSxpress",
+    Paired == "SE"  )
+```
+
+
+```{r}
+# Genus와 kit별 실제 상대풍부도를 시각화
+# Bias를 percentage point 단위로 변환
+genus_bias_itsx_se <- genus_bias_itsx_se |>
+  dplyr::mutate(
+    bias_percentage_point = bias * 100
+  )
+
+
+genus_bias_itsx_se
+
+genus_bias_itsx_se$bias_percentage_point %>% summary
+# 모든 genus에 동일한 y축 범위를 적용
+p_genus_bias <- ggplot2::ggplot(
+  genus_bias_itsx_se,
+  ggplot2::aes(x = DNA_kit, y = bias_percentage_point, fill = DNA_kit)
+) +
+  ggplot2::geom_boxplot(alpha = 0.65,
+                        outlier.shape = NA,
+                        width = 0.58) +
+  ggplot2::geom_jitter(
+    ggplot2::aes(fill = DNA_kit , color = DNA_kit),
+    width = 0.12,
+    height = 0,
+    size = 1.4,
+    alpha = 0.85
+    ) +
+  ggplot2::geom_hline(
+    yintercept = 0,
+    linetype = "dashed",
+    color = "#B45309",
+    linewidth = 0.8
+  ) +
+  ggplot2::facet_wrap(~ Genus, nrow = 2) +
+  ggplot2::scale_fill_manual(values = kit_colors) +
+  ggplot2::scale_color_manual(values = kit_colors) +
+  ggplot2::scale_y_continuous(
+    breaks = seq(-20, 20, by = 5),
+    labels = function(x) {
+      paste0(ifelse(x > 0, "+", ""), x, "%")
+    },
+    expand = ggplot2::expansion(mult = c(0.03, 0.03))
+  ) +
+  ggplot2::coord_cartesian(ylim = c(-11, 22)) +
+  ggplot2::labs(
+    x = NULL,
+    y = "Difference from expected abundance (%)",
+
+  ) +
+  ggplot2::theme_bw(base_size = 11) +
+  ggplot2::theme(
+    legend.position = "none",
+    strip.text = ggplot2::element_text(face = "bold.italic", size = 10),
+    panel.grid.minor = ggplot2::element_blank(),
+    plot.title = ggplot2::element_text(face = "bold"),
+    axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1, color = "black")
+  ) 
+
+p_genus_bias
+```
+
+
+```{r}
+
+
+editable_graph <- dml(ggobj = p_genus_bias)
+read_pptx( pptx_path) %>%
+add_slide("Title and Content","Office Theme") %>%
+ph_with(editable_graph,
+        location = ph_location(left=0, top=0,
+                                width = 7, height = 3,
+                               bg="transparent")) %>%
+  print(target = pptx_path)
+```
+
+
+```{r}
+
+
+# Genus와 kit별 관찰값 및 bias를 mean ± SD로 요약
+supple_genus_bias_summary <- genus_bias_itsx_se |>
+  dplyr::group_by(
+    Genus,
+    DNA_kit
+  ) |>
+  dplyr::summarise(
+    Expected_percent = dplyr::first(expected_abundance) * 100,
+    Observed_mean = mean(relative_abundance * 100, na.rm = TRUE),
+    Observed_sd = stats::sd(relative_abundance * 100, na.rm = TRUE),
+    Bias_mean = mean(bias_percentage_point, na.rm = TRUE),
+    Bias_sd = stats::sd(bias_percentage_point, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  dplyr::mutate(
+    Observed = sprintf(
+      "%.2f ± %.2f",
+      Observed_mean,
+      Observed_sd
+    ),
+    Bias = sprintf(
+      "%+.2f ± %.2f",
+      Bias_mean,
+      Bias_sd
+    )
+  ) |>
+  dplyr::select(
+    Genus,
+    DNA_kit,
+    Expected_percent,
+    Observed,
+    Bias
+  ) |>
+  tidyr::pivot_wider(
+    names_from = DNA_kit,
+    values_from = c(
+      Observed,
+      Bias
+    ),
+    names_glue = "{DNA_kit}_{.value}"
+  ) |>
+  dplyr::arrange(Genus)
+readr::write_tsv(supple_genus_bias_summary, file.path("./Output/fig2/tables/expectedpercent_ngs_bias.tsv"))
+
+```

@@ -8,18 +8,22 @@
 *.qza
 *.qzv
 
-# Large outputs
+# Large/generated outputs
 results/
 tmp/
 cache/
+analysis-results/
+
+# R/RStudio local state
+.Rhistory
+.RData
+.Rproj.user/
 
 # Conda
 .env
 conda_env/
 
-# Logs
+# Logs and OS files
 *.log
-
-# Mac/Linux
 .DS_Store
-.Rproj.user
+

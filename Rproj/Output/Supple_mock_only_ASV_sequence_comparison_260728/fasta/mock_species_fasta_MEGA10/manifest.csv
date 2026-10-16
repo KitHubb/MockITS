@@ -1,0 +1,11 @@
+﻿Species,Sequence_count,Min_length_bp,Max_length_bp,FASTA_file
+Aspergillus_fumigatus,24,51,301,Aspergillus_fumigatus.fasta
+Candida_albicans,30,150,301,Candida_albicans.fasta
+Cryptococcus_neoformans,36,173,374,Cryptococcus_neoformans.fasta
+Cutaneotrichosporon_dermatis,33,163,301,Cutaneotrichosporon_dermatis.fasta
+Fusarium_keratoplasticum,13,148,281,Fusarium_keratoplasticum.fasta
+Malassezia_globosa,10,173,383,Malassezia_globosa.fasta
+Nakaseomyces_glabratus,26,173,417,Nakaseomyces_glabratus.fasta
+Penicillium_chrysogenum,35,51,301,Penicillium_chrysogenum.fasta
+Saccharomyces_cerevisiae,29,71,420,Saccharomyces_cerevisiae.fasta
+Trichophyton_interdigitale,19,142,281,Trichophyton_interdigitale.fasta
