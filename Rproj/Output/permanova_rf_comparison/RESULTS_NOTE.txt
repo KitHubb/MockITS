@@ -1,0 +1,23 @@
+The initial permanova_main_comparison.tsv and model_specifications.tsv are transcribed
+from the user-supplied preliminary compare_permanova_rf.R outputs (2026-10-18).
+The initial rf_vs_permanova.tsv combines those preliminary PERMANOVA values
+with the existing RF result TSVs in this repository.
+They have not been recomputed in this environment because the command-line R
+installation lacks vegan. The PERMANOVA preparation, tests, PERMDISP and plots
+are written directly in the two updated Rmd files. Running either Rmd in an R
+environment with vegan refreshes that dataset's rows in the shared main table
+and RF comparison table. Run both Rmd files to refresh both datasets.
+
+Use the paired sample_workflow_id + BLAST p value as the primary BLAST test:
+it asks the direct within-extraction, within-workflow taxonomy question. Use
+the common model's BLAST p value as the joint-model sensitivity result. The
+common model remains the primary test for Paired and Trimm. Do not compare
+marginal R2 across the common, paired BLAST, and kit models as a single ranking.
+The common model absorbs kit within sample_id, and no Stool kit significance
+test is performed. The Stool Trimm PERMDISP result is significant, so its
+PERMANOVA result cannot be attributed to centroid separation alone.
+
+The original RF TSV files under Output/fig2/tables/ and
+Output/Supple_stool_method_comparison/tables/ are preserved. Their %IncMSE
+rankings refer to prediction of accuracy outcomes, whereas PERMANOVA R2
+refers to species composition; neither has a biological effect direction.

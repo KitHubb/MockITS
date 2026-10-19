@@ -1,0 +1,13 @@
+dataset	distance	analysis	factor	n_profiles	n_independent_extractions	permutation_block	marginal_R2	p	permdisp_p	q_BH	interpretation_caution	test_role
+Mock	Bray-Curtis	common	DNA_kit	96	12	whole extract within replicate	0.11883121081840374	0.9675925925925926	0.3896604938271605	NA	Kit p uses whole-extract permutations within replicate blocks; eight workflows are not independent kit replicates.	primary test
+Mock	Bray-Curtis	common	BLAST	96	12	sample_id	0.8960390414429507	1	0.9445	1	Workflow p uses within-extract permutations; inspect PERMDISP before centroid interpretation.	joint-model BLAST test
+Mock	Bray-Curtis	common	Trimm	96	12	sample_id	0.005950415738658047	1	0.2057	1	Workflow p uses within-extract permutations; inspect PERMDISP before centroid interpretation.	primary test
+Mock	Bray-Curtis	common	Paired	96	12	sample_id	0.0021498597892231925	1	0.5963	1	Workflow p uses within-extract permutations; inspect PERMDISP before centroid interpretation.	primary test
+Mock	Bray-Curtis	paired_BLAST_sensitivity	BLAST	96	12	sample_workflow_id	0.8960390414429502	1	0.9445	NA	Paired BLAST sensitivity model; its R<U+00B2> is not directly comparable with common-model R<U+00B2>.	paired BLAST sensitivity
+Mock	Bray-Curtis	kit_fixed_workflow	DNA_kit	12	12	replicate	0.4049795227316875	0.009259259259259259	0.6664	NA	Fixed UNITE+BLAST / ITSxpress / SE; 4 replicate blocks across 3 kits.	fixed-workflow kit sensitivity
+Mock	Jaccard	common	DNA_kit	96	12	whole extract within replicate	0.05230241443395654	0.0787037037037037	7.716049382716049e-4	NA	Kit p uses whole-extract permutations within replicate blocks; eight workflows are not independent kit replicates.	primary test
+Mock	Jaccard	common	BLAST	96	12	sample_id	0.6549109506012238	1e-4	1e-4	1.5000000000000001e-4	Workflow p uses within-extract permutations; inspect PERMDISP before centroid interpretation.	joint-model BLAST test
+Mock	Jaccard	common	Trimm	96	12	sample_id	0.08701954349644449	1e-4	0.9012	1.5000000000000001e-4	Workflow p uses within-extract permutations; inspect PERMDISP before centroid interpretation.	primary test
+Mock	Jaccard	common	Paired	96	12	sample_id	0.024397800553680366	2e-4	0.3505	2e-4	Workflow p uses within-extract permutations; inspect PERMDISP before centroid interpretation.	primary test
+Mock	Jaccard	paired_BLAST_sensitivity	BLAST	96	12	sample_workflow_id	0.6549109506012234	1e-4	1e-4	NA	Paired BLAST sensitivity model; its R<U+00B2> is not directly comparable with common-model R<U+00B2>.	paired BLAST sensitivity
+Mock	Jaccard	kit_fixed_workflow	DNA_kit	12	12	replicate	0.2723556616546235	0.18518518518518517	0.3176	NA	Fixed UNITE+BLAST / ITSxpress / SE; 4 replicate blocks across 3 kits.	fixed-workflow kit sensitivity

@@ -1,0 +1,16 @@
+dataset	analysis	factor	n_profiles	n_independent_extractions	permutation_block	marginal_R2	p	permdisp_p	q_BH	interpretation_caution	test_role	distance
+Mock	common	BLAST	96	12	sample_id	0.6433793000771247	1e-4	0.9433	3.0000000000000003e-4	Kit is absorbed by sample_id; check PERMDISP before a centroid interpretation.	joint-model sensitivity for BLAST	NA
+Mock	common	Paired	96	12	sample_id	0.00218157980019457	0.09	0.8855	0.09	Kit is absorbed by sample_id; check PERMDISP before a centroid interpretation.	primary test	NA
+Mock	common	Trimm	96	12	sample_id	0.00652117209857713	0.0052	0.5955	0.0078	Kit is absorbed by sample_id; check PERMDISP before a centroid interpretation.	primary test	NA
+Mock	paired_BLAST_sensitivity	BLAST	96	12	sample_workflow_id	0.6433793000771236	1e-4	0.9433	1e-4	Paired BLAST model; its R² is not directly comparable with common-model R².	primary BLAST test	NA
+Mock	kit_fixed_workflow	DNA_kit	12	12	replicate	0.3128882781970369	0.00925925925925925	0.5831	0.00925925925925925	Fixed UNITE+BLAST / ITSxpress / SE; 4 replicate blocks across 3 kits.	primary test	NA
+Stool	common	DNA_kit	24	3	none (nominal)	0.5617016084291868	1e-4	0.6368	NA	Exploratory nominal p only: one independent extraction per kit; eight analytical profiles are not kit replicates.	primary test	Bray-Curtis
+Stool	common	BLAST	24	3	sample_id	0.018214196753944336	0.0068	0.7071	0.010199999999999999	Within-extract permutations; one independent extraction per kit.	joint-model BLAST test	Bray-Curtis
+Stool	common	Trimm	24	3	sample_id	0.3676215628391178	1e-4	1e-4	3.0000000000000003e-4	Within-extract permutations; PERMDISP significant, so dispersion may contribute to PERMANOVA.	primary test	Bray-Curtis
+Stool	common	Paired	24	3	sample_id	0.007342179613632159	0.0763	0.4514	0.0763	Within-extract permutations; one independent extraction per kit.	primary test	Bray-Curtis
+Stool	paired_BLAST_sensitivity	BLAST	24	3	sample_workflow_id	0.01821419675394456	0.9833984375	0.7071	NA	Paired BLAST model; its R<U+00B2> is not directly comparable with the common-model R<U+00B2>.	paired BLAST sensitivity	Bray-Curtis
+Stool	common	DNA_kit	24	3	none (nominal)	0.803670435517369	1e-4	0.3345	NA	Exploratory nominal p only: one independent extraction per kit; eight analytical profiles are not kit replicates.	primary test	Jaccard
+Stool	common	BLAST	24	3	sample_id	0.02138041461753364	0.0048	0.3705	0.0048	Within-extract permutations; one independent extraction per kit.	joint-model BLAST test	Jaccard
+Stool	common	Trimm	24	3	sample_id	0.0782663470038637	1e-4	0.6297	3.0000000000000003e-4	Within-extract permutations; one independent extraction per kit.	primary test	Jaccard
+Stool	common	Paired	24	3	sample_id	0.023851935815276455	0.0031	0.4802	0.00465	Within-extract permutations; one independent extraction per kit.	primary test	Jaccard
+Stool	paired_BLAST_sensitivity	BLAST	24	3	sample_workflow_id	0.021380414617533715	1	0.3705	NA	Paired BLAST model; its R<U+00B2> is not directly comparable with the common-model R<U+00B2>.	paired BLAST sensitivity	Jaccard

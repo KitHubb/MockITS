@@ -515,9 +515,9 @@ plot_bar <-
 # Sun Jul 26 00:14:05 2026 ------------------------------
 # Mon Jul 27 16:09:22 2026 ------------------------------
 
-taxonomy_all <-   readr::read_tsv("./Output/fig2/tables/taxonomy_all_runs_used.tsv")
-feature_long <-   readr::read_tsv("./Output/fig2/tables/feature_table_asv_long_all_runs.tsv")
-sample_depth <-   readr::read_tsv("./Output/fig2/tables/sample_depth_all_runs.tsv")
+taxonomy_all <-   readr::read_tsv("./Output/fig3_ngs_qpcr_comparison/tables/figure3_taxonomy_all_customdb.tsv")
+feature_long <-   readr::read_tsv("./Output/fig4_pilot_all4_corrected4/tables/feature_table_asv_long_all_runs.tsv")
+sample_depth <-   readr::read_tsv("./Output/fig4_pilot_all4_corrected4/tables/sample_depth_all_runs.tsv")
 
 
 ```

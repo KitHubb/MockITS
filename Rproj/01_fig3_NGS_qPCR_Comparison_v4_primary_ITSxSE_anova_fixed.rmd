@@ -35,7 +35,7 @@ Main purpose:
 Main outputs:
 
 - qPCR Sheet2 long-format table is used as the external qPCR input.
-- NGS loading structure follows the current `01_fig2_CompareMock_260727.Rmd` workflow.
+- NGS loading structure follows the mock benchmark workflow, now maintained in `Fig2_benchmark_Q30_261018_permanova.Rmd`.
 - Only customDB BLAST taxonomy results are used for NGS.
 - Primary comparison: DNeasy vs QIAamp vs Zymo using ITSxpress_SE.
 - Secondary comparison: whether kit-level qPCR-NGS agreement is consistent across ITSx_PE, ITSx_SE, Cutadapt_PE, and Cutadapt_SE.
@@ -491,8 +491,8 @@ calc_bray_curtis_pair <- function(qpcr_value, ngs_value) {
 
 
 taxonomy_all <- readr::read_tsv(file.path("./Output/fig3_ngs_qpcr_comparison/tables/figure3_taxonomy_all_customdb.tsv"))
-feature_long <- readr::read_tsv( file.path("./Output/fig3_ngs_qpcr_comparison/tables/figure3_feature_table_asv_long_customdb.tsv"))
-sample_depth <- readr::read_tsv( file.path("./Output/fig3_ngs_qpcr_comparison/tables/figure3_sample_depth_customdb.tsv"))
+feature_long <- readr::read_tsv( file.path("./Output/fig4_pilot_all4_corrected4/tables/feature_table_asv_long_all_runs.tsv"))
+sample_depth <- readr::read_tsv( file.path("./Output/fig4_pilot_all4_corrected4/tables/sample_depth_all_runs.tsv"))
 
 ```
 

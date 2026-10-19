@@ -1,0 +1,6 @@
+dataset	analysis	formula	permutation_block	by	permutations	seed	primary_question
+Mock	common	sqrt(Bray-Curtis) ~ sample_id + BLAST + Paired + Trimm	sample_id	margin	9999	123	Overall method factors, conditional on extraction
+Stool	common	sqrt(Bray-Curtis) ~ sample_id + BLAST + Paired + Trimm	sample_id	margin	9999	123	Overall method factors, conditional on extraction
+Mock	paired_BLAST_sensitivity	sqrt(Bray-Curtis) ~ sample_workflow_id + BLAST	sample_workflow_id	margin	9999	123	Paired BLAST effect within the same extraction and workflow
+Stool	paired_BLAST_sensitivity	sqrt(Bray-Curtis) ~ sample_workflow_id + BLAST	sample_workflow_id	margin	9999	123	Paired BLAST effect within the same extraction and workflow
+Mock	kit_fixed_workflow	sqrt(Bray-Curtis) ~ replicate + DNA_kit	replicate	margin	9999	123	Mock kit effect with workflow fixed to UNITE+BLAST / ITSxpress / SE
