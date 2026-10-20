@@ -1,18 +1,26 @@
-# Raw sequencing data
+# Raw sequencing data (kept locally under Server/Input/Raw)
+/Server/Input/Raw/
+/Server/Input/raw/
 *.fastq
 *.fastq.gz
-*.html
+*.fq
+*.fq.gz
 *.zip
 
-# QIIME2 artifacts
+# Large QIIME2 artifacts remain in Server/Output but are not uploaded
 *.qza
 *.qzv
 
-# Large/generated outputs
-results/
+# Generated server reports and temporary files
+/Server/Output/**/*.html
+/Server/Input/multiqc_report.html
 tmp/
 cache/
 analysis-results/
+
+# Rproj/results/old and Rproj/results/final are intentionally tracked.
+# They contain the intermediate tables and manuscript-ready outputs required
+# to reproduce the downstream R analyses without uploading raw sequence data.
 
 # R/RStudio local state
 .Rhistory
