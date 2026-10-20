@@ -72,7 +72,15 @@ The software versions above are taken from the `versions.yml` files published wi
 
 ### Re-running ITSdetector
 
-Install Nextflow, Java, and Singularity, clone ITSdetector, and update the absolute container and database paths in `Nextflow/nextflow_260724.config`. The `fastq_1` and `fastq_2` entries in `Input/samplesheet_mock_stool_and_mock_260724.csv` must also point to locally available raw reads.
+Install Nextflow, Java, and Singularity, clone ITSdetector, and check out commit [`e6ab8d1`](https://github.com/KitHubb/ITSdetector/commit/e6ab8d1de103914360d441f5ae04561c62f89739), which contains the `species_missing_top1_rescue` implementation used for the final July 2026 runs.
+
+```bash
+git clone https://github.com/KitHubb/ITSdetector.git
+cd ITSdetector
+git checkout e6ab8d1
+```
+
+Update the absolute container and database paths in `Nextflow/nextflow_260724.config`. The `fastq_1` and `fastq_2` entries in `Input/samplesheet_mock_stool_and_mock_260724.csv` must also point to locally available raw reads.
 
 Run each of the four YAML configurations separately. The example below makes the BLAST reconciliation mode explicit because it is the mode recorded in the final output reports.
 
@@ -111,7 +119,9 @@ This is supported by the retained provenance:
 - the helper scripts call `/home/ksy/projects/ITSdetector/bin/select_blast_hits.py` and `build_blast_taxonomy.py`;
 - all four final `taxonomy_blast_report.tsv` files record `species_missing_top1_rescue`.
 
-`qiime2_blast_nf` is a separate reusable BLAST workflow and now shares several helper-script implementations with ITSdetector, but it should be cited as related software rather than as the command used to create these study outputs. The retained outputs do not record an ITSdetector Git commit hash, so the archived study configuration, copied helper scripts, version files, and evidence tables are the exact provenance available here. Future raw-read reruns should record and pin the selected ITSdetector commit.
+`qiime2_blast_nf` is a separate reusable BLAST workflow and now shares several helper-script implementations with ITSdetector, but it should be cited as related software rather than as the command used to create these study outputs.
+
+The final outputs correspond to ITSdetector commit [`e6ab8d1`](https://github.com/KitHubb/ITSdetector/commit/e6ab8d1de103914360d441f5ae04561c62f89739), the last July 2026 commit and the commit that introduced `species_missing_top1_rescue`. The retained `Script/bin/build_blast_taxonomy.py` includes one later compatibility-only rewrite, changing `{"TaxID", *RANKS}` to `set(["TaxID"] + RANKS)`. These expressions are equivalent and do not alter the taxonomy result. For the closest reproducible code state, use `e6ab8d1` together with the helper-script copies retained in this repository.
 
 ### UNITE plus RefSeq ITS species rescue
 
