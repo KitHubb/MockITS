@@ -1,0 +1,11 @@
+dataset	distance	analysis	factor	n_profiles	n_independent_extractions	permutation_block	marginal_R2	p	permdisp_p	q_BH	interpretation_caution	test_role
+Stool	Bray-Curtis	common	DNA_kit	24	3	none (nominal)	0.5617016084291868	1e-4	0.6368	NA	Exploratory nominal p only: one independent extraction per kit; eight analytical profiles are not kit replicates.	primary test
+Stool	Bray-Curtis	common	BLAST	24	3	sample_id	0.018214196753944336	0.0068	0.7071	0.010199999999999999	Within-extract permutations; one independent extraction per kit.	joint-model BLAST test
+Stool	Bray-Curtis	common	Trimm	24	3	sample_id	0.3676215628391178	1e-4	1e-4	3.0000000000000003e-4	Within-extract permutations; PERMDISP significant, so dispersion may contribute to PERMANOVA.	primary test
+Stool	Bray-Curtis	common	Paired	24	3	sample_id	0.007342179613632159	0.0763	0.4514	0.0763	Within-extract permutations; one independent extraction per kit.	primary test
+Stool	Bray-Curtis	paired_BLAST_sensitivity	BLAST	24	3	sample_workflow_id	0.01821419675394456	0.9833984375	0.7071	NA	Paired BLAST model; its R² is not directly comparable with the common-model R².	paired BLAST sensitivity
+Stool	Jaccard	common	DNA_kit	24	3	none (nominal)	0.803670435517369	1e-4	0.3345	NA	Exploratory nominal p only: one independent extraction per kit; eight analytical profiles are not kit replicates.	primary test
+Stool	Jaccard	common	BLAST	24	3	sample_id	0.02138041461753364	0.0048	0.3705	0.0048	Within-extract permutations; one independent extraction per kit.	joint-model BLAST test
+Stool	Jaccard	common	Trimm	24	3	sample_id	0.0782663470038637	1e-4	0.6297	3.0000000000000003e-4	Within-extract permutations; one independent extraction per kit.	primary test
+Stool	Jaccard	common	Paired	24	3	sample_id	0.023851935815276455	0.0031	0.4802	0.00465	Within-extract permutations; one independent extraction per kit.	primary test
+Stool	Jaccard	paired_BLAST_sensitivity	BLAST	24	3	sample_workflow_id	0.021380414617533715	1	0.3705	NA	Paired BLAST model; its R² is not directly comparable with the common-model R².	paired BLAST sensitivity

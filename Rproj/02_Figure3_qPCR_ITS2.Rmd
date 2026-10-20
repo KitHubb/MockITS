@@ -1,0 +1,1712 @@
+---
+title: "Figure 3: DNA kit-dependent NGS and qPCR comparison using customDB"
+author: "Kim So-Yeon"
+date: "2026-07-27"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 10,
+  fig.height = 6,
+  dpi = 300
+)
+options(stringsAsFactors = FALSE)
+```
+
+# 1. Analysis purpose
+
+This analysis compares qPCR-based ITS2 quantification and customDB-based amplicon sequencing results in the same mock-only cell mix samples.
+
+Main purpose:
+
+- Figure 2/4 evaluates pipeline or preprocessing performance and indicated that ITSxpress_SE showed strong benchmark accuracy.
+- The current Figure 3 focuses on DNA extraction kit-dependent differences and qPCR-NGS bias.
+- The primary Figure 3 analysis therefore uses the ITSxpress_SE customDB result as the main NGS readout.
+- Other processing combinations are retained as sensitivity or supplementary checks, but they are not the main interpretation axis.
+
+Main outputs:
+
+- qPCR Sheet2 long-format table is used as the external qPCR input.
+- NGS loading structure follows the mock benchmark workflow, now maintained in `Fig2_benchmark_Q30_261018_permanova.Rmd`.
+- Only customDB BLAST taxonomy results are used for NGS.
+- Primary comparison: DNeasy vs QIAamp vs Zymo using ITSxpress_SE.
+- Secondary comparison: whether kit-level qPCR-NGS agreement is consistent across ITSx_PE, ITSx_SE, Cutadapt_PE, and Cutadapt_SE.
+- Concordance is reported using Spearman's rho, Pearson's r, linear-model R², RMSE, and MAE.
+- Bias is reported as NGS minus qPCR or relative deviation, not detection rate.
+
+# 2. Load packages and paths
+
+```{r load-packages-paths}
+library(tidyverse)
+# library(qiime2R)
+library(ggplot2)
+library(ggh4x)
+library(vegan)
+library(scales)
+library(patchwork)
+```
+
+```{r project-paths}
+project_dir <- normalizePath("..", winslash = "/", mustWork = TRUE)
+rproj_dir <- file.path(project_dir, "Rproj")
+knitr::opts_knit$set(root.dir = rproj_dir)
+
+analysis_dir <- file.path(rproj_dir, "Output")
+table_dir <- analysis_dir
+figure_dir <- analysis_dir
+
+dir.create(table_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+```{r helper-paths}
+first_existing_path <- function(paths) {
+  hit <- paths[file.exists(paths)]
+
+  if (length(hit) == 0) {
+    stop("Input file was not found:\n", paste(paths, collapse = "\n"))
+  }
+
+  hit[[1]]
+}
+```
+
+# 3. Current NGS input paths
+
+```{r ngs-paths}
+# run_tbl <- tibble::tribble(
+#   ~run_id,                                           ~preprocess_method, ~read_strategy, ~preprocess_dir, ~read_dir,
+#   "fig4_q30_PE_itsxpress_unite_blast_top1_rescue",  "ITSxpress",        "PE",           "itsxpress",     "paired",
+#   "fig4_q30_SE_itsxpress_unite_blast_top1_rescue",  "ITSxpress",        "SE",           "itsxpress",     "single",
+#   "fig4_q30_PE_cutadapt_unite_blast_top1_rescue",   "Cutadapt",         "PE",           "cutadapt",      "paired",
+#   "fig4_q30_SE_cutadapt_unite_blast_top1_rescue",   "Cutadapt",         "SE",           "cutadapt",      "single"
+# ) |>
+#   dplyr::mutate(
+#     run_dir = file.path(project_dir, "Output", run_id),
+#     pipeline = "ITSdetector",
+#     Paired = read_strategy,
+#     Trimm = preprocess_method,
+#     table_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "table.qza"),
+#     repseq_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "repseq.qza"),
+#     denoising_stats_qza = file.path(run_dir, "dada2", preprocess_dir, read_dir, "denoising_stats.qza"),
+#     taxonomy_custom = file.path(run_dir, "taxonomy_blast", preprocess_dir, read_dir, "CustomDB", "taxonomy.tsv"),
+#     taxonomy_custom_evidence = file.path(run_dir, "taxonomy_blast", preprocess_dir, read_dir, "CustomDB", "taxonomy_customdb_evidence.tsv"),
+#     cleanup_qc_summary = file.path(run_dir, "cleanup_qc", "cleanup_qc_summary.tsv")
+#   )
+# 
+# sample_metadata_path <- file.path(project_dir, "Input", "metadata_mock_stool_and_mock_260724.tsv")
+# 
+qpcr_long_path <- first_existing_path(c(
+  file.path("../Input/qPCR/figure3_qpcr_sheet2_long.tsv")
+
+))
+# 
+# path_check <- run_tbl |>
+#   dplyr::select(run_id, table_qza, taxonomy_custom) |>
+#   tidyr::pivot_longer(
+#     cols = -run_id,
+#     names_to = "file_key",
+#     values_to = "path"
+#   ) |>
+#   dplyr::bind_rows(
+#     tibble::tibble(
+#       run_id = c("metadata", "qPCR"),
+#       file_key = c("sample_metadata", "qPCR_long"),
+#       path = c(sample_metadata_path, qpcr_long_path)
+#     )
+#   ) |>
+#   dplyr::mutate(exists = file.exists(path))
+# 
+# missing_required <- path_check |>
+#   dplyr::filter(!exists)
+# 
+# missing_required
+# 
+# if (nrow(missing_required) > 0) {
+#   stop("Missing required input files:\n", paste(missing_required$path, collapse = "\n"))
+# }
+```
+
+# 4. Expected mock composition and plotting style
+
+```{r expected-composition}
+expected_species <- c(
+  "Aspergillus_fumigatus",
+  "Cryptococcus_neoformans",
+  "Trichophyton_interdigitale",
+  "Penicillium_chrysogenum",
+  "Fusarium_keratoplasticum",
+  "Candida_albicans",
+  "Nakaseomyces_glabratus",
+  "Malassezia_globosa",
+  "Saccharomyces_cerevisiae",
+  "Cutaneotrichosporon_dermatis"
+)
+
+expected_genus <- c(
+  "Aspergillus", "Cryptococcus", "Trichophyton", "Penicillium", "Fusarium",
+  "Candida", "Nakaseomyces", "Malassezia", "Saccharomyces", "Cutaneotrichosporon"
+)
+
+expected_truth <- dplyr::bind_rows(
+  tibble::tibble(taxonomic_rank = "Species", taxon = expected_species, expected_abundance = 0.1),
+  tibble::tibble(taxonomic_rank = "Genus", taxon = expected_genus, expected_abundance = 0.1)
+)
+
+# readr::write_tsv(expected_truth, file.path(table_dir, "expected_mock_composition.tsv"))
+```
+
+```{r plotting-style}
+kit_colors <- c(
+  "DNeasy" = "#66C2A5",
+  "QIAamp" = "#FC8D62",
+  "Zymo" = "#8DA0CB"
+)
+
+method_colors <- c(
+  "ITSx_PE" = "#66C2A5",
+  "ITSx_SE" = "#FC8D62",
+  "Cutadapt_PE" = "#8DA0CB",
+  "Cutadapt_SE" = "#E78AC3"
+)
+
+taxa_colors <- c(
+  "Aspergillus_fumigatus" = "#E41A1CFF",
+  "Candida_albicans" = "#377EB8FF",
+  "Cryptococcus_neoformans" = "#4DAF4AFF",
+  "Cutaneotrichosporon_dermatis" = "#984EA3FF",
+  "Fusarium_keratoplasticum" = "#FF7F00FF",
+  "Malassezia_globosa" = "#FFFF33",
+  "Nakaseomyces_glabratus" = "#A65628FF",
+  "Penicillium_chrysogenum" = "#F781BF",
+  "Saccharomyces_cerevisiae" = "#E6AB02FF",
+  "Trichophyton_interdigitale" = "#1B9E77FF",
+  "Other" = "#999999FF"
+)
+
+fig_theme <- function(base_size = 12) {
+  ggplot2::theme_classic(base_size = base_size) +
+    ggplot2::theme(
+      panel.background = ggplot2::element_blank(),
+      plot.background = ggplot2::element_blank(),
+      panel.grid = ggplot2::element_blank(),
+      axis.line = ggplot2::element_line(color = "black", linewidth = 0.5),
+      axis.ticks = ggplot2::element_line(color = "black", linewidth = 0.5),
+      axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1, color = "black"),
+      axis.text.y = ggplot2::element_text(color = "black"),
+      strip.background = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(face = "bold", color = "black"),
+      legend.title = ggplot2::element_blank()
+    )
+}
+```
+
+```{r analysis-configuration}
+# Primary analysis uses the best-performing preprocessing setting from the benchmark analysis.
+primary_method <- "ITSx_SE"
+
+# All four processing results are retained for sensitivity analysis.
+method_levels <- c("ITSx_PE", "ITSx_SE", "Cutadapt_PE", "Cutadapt_SE")
+```
+
+# 5. Helper functions for NGS data
+
+```{r ngs-helper-functions}
+clean_taxon_value <- function(x) {
+  x |>
+    as.character() |>
+    stringr::str_replace_all("^.__", "") |>
+    stringr::str_replace_all(" ", "_") |>
+    stringr::str_replace_all(";.*$", "") |>
+    stringr::str_replace_all("^_+|_+$", "") |>
+    dplyr::na_if("")
+}
+
+harmonize_taxon <- function(x, rank = "Species") {
+  x1 <- clean_taxon_value(x)
+
+  dplyr::case_when(
+    rank == "Species" & x1 %in% c("Candida_glabrata", "Nakaseomyces_glabrata") ~ "Nakaseomyces_glabratus",
+    rank == "Species" & x1 == "Penicillium notatum" ~ "Penicillium_chrysogenum",
+    TRUE ~ x1
+  )
+}
+
+parse_qiime_taxon <- function(taxon_string, rank_index) {
+  split_mat <- stringr::str_split_fixed(taxon_string, ";", 7)
+  clean_taxon_value(split_mat[, rank_index])
+}
+
+read_taxonomy_table <- function(path, taxonomy_method_label) {
+  tax <- readr::read_tsv(path, show_col_types = FALSE)
+
+  if ("Feature ID" %in% colnames(tax)) {
+    tax <- dplyr::rename(tax, feature_id = `Feature ID`)
+  }
+
+  if ("ASV" %in% colnames(tax)) {
+    tax <- dplyr::rename(tax, feature_id = ASV)
+  }
+
+  if (!"feature_id" %in% colnames(tax)) {
+    stop("Taxonomy table has no Feature ID or ASV column: ", path)
+  }
+
+  if (!"Genus" %in% colnames(tax) && "Taxon" %in% colnames(tax)) {
+    tax <- dplyr::mutate(tax, Genus = parse_qiime_taxon(Taxon, 6))
+  }
+
+  if (!"Species" %in% colnames(tax) && "Taxon" %in% colnames(tax)) {
+    tax <- dplyr::mutate(tax, Species = parse_qiime_taxon(Taxon, 7))
+  }
+
+  if (!all(c("Genus", "Species") %in% colnames(tax))) {
+    stop("Taxonomy table must contain Genus and Species columns or a parsable Taxon column: ", path)
+  }
+
+  if (!"Taxon" %in% colnames(tax)) {
+    tax <- dplyr::mutate(tax, Taxon = NA_character_)
+  }
+
+  tax |>
+    dplyr::transmute(
+      feature_id = as.character(feature_id),
+      taxonomy_method = taxonomy_method_label,
+      Genus = harmonize_taxon(Genus, rank = "Genus"),
+      Species = harmonize_taxon(Species, rank = "Species"),
+      taxon_string = as.character(Taxon)
+    ) |>
+    dplyr::mutate(
+      Genus = dplyr::if_else(is.na(Genus) | stringr::str_detect(Genus, "_g$"), "Unclassified", Genus),
+      Species = dplyr::if_else(is.na(Species) | stringr::str_detect(Species, "_g$|_s$"), "Unclassified", Species)
+    )
+}
+
+standardize_metadata <- function(metadata_df) {
+  meta <- metadata_df
+
+  if ("sample" %in% colnames(meta) && !"sample_id" %in% colnames(meta)) {
+    meta <- dplyr::rename(meta, sample_id = sample)
+  }
+
+  if ("kit_code" %in% colnames(meta) && !"kit" %in% colnames(meta)) {
+    meta <- dplyr::rename(meta, kit = kit_code)
+  }
+
+  meta |>
+    dplyr::mutate(
+      sample_id = as.character(sample_id),
+      sample_id = stringr::str_replace(sample_id, "^X", ""),
+      kit = as.character(kit),
+      DNA_kit = dplyr::case_when(
+        kit %in% c("D", "DNeasy") ~ "DNeasy",
+        kit %in% c("Q", "QIAamp", "QIAStool") ~ "QIAamp",
+        kit %in% c("Z", "Zymo", "ZymoB") ~ "Zymo",
+        TRUE ~ as.character(kit)
+      ),
+      replicate = as.character(replicate),
+      matrix_type = as.character(matrix_type)
+    ) |>
+    dplyr::select(sample_id, DNA_kit, replicate, matrix_type, dplyr::everything()) |>
+    dplyr::distinct(sample_id, .keep_all = TRUE)
+}
+
+feature_table_to_long <- function(feature_table_obj, taxonomy_feature_ids) {
+  ft <- as.data.frame(feature_table_obj)
+
+  row_match <- sum(rownames(ft) %in% taxonomy_feature_ids)
+  col_match <- sum(colnames(ft) %in% taxonomy_feature_ids)
+
+  if (col_match > row_match) {
+    ft <- t(ft) |>
+      as.data.frame()
+  }
+
+  ft |>
+    tibble::rownames_to_column("feature_id") |>
+    tidyr::pivot_longer(
+      cols = -feature_id,
+      names_to = "sample_id",
+      values_to = "count"
+    ) |>
+    dplyr::mutate(
+      feature_id = as.character(feature_id),
+      sample_id = stringr::str_replace(as.character(sample_id), "^X", ""),
+      count = as.numeric(count)
+    )
+}
+
+safe_cor_value <- function(x, y, method = "spearman") {
+  ok <- stats::complete.cases(x, y)
+
+  if (sum(ok) < 3) {
+    return(NA_real_)
+  }
+
+  if (stats::sd(x[ok]) == 0 || stats::sd(y[ok]) == 0) {
+    return(NA_real_)
+  }
+
+  suppressWarnings(stats::cor(x[ok], y[ok], method = method))
+}
+
+safe_cor_p <- function(x, y, method = "spearman") {
+  ok <- stats::complete.cases(x, y)
+
+  if (sum(ok) < 3) {
+    return(NA_real_)
+  }
+
+  if (stats::sd(x[ok]) == 0 || stats::sd(y[ok]) == 0) {
+    return(NA_real_)
+  }
+
+  suppressWarnings(stats::cor.test(x[ok], y[ok], method = method, exact = FALSE)$p.value)
+}
+
+safe_lm_r2 <- function(x, y) {
+  ok <- stats::complete.cases(x, y)
+
+  if (sum(ok) < 3) {
+    return(NA_real_)
+  }
+
+  if (stats::sd(x[ok]) == 0 || stats::sd(y[ok]) == 0) {
+    return(NA_real_)
+  }
+
+  summary(stats::lm(y[ok] ~ x[ok]))$r.squared
+}
+
+safe_lm_slope <- function(x, y) {
+  ok <- stats::complete.cases(x, y)
+
+  if (sum(ok) < 3) {
+    return(NA_real_)
+  }
+
+  if (stats::sd(x[ok]) == 0 || stats::sd(y[ok]) == 0) {
+    return(NA_real_)
+  }
+
+  stats::coef(stats::lm(y[ok] ~ x[ok]))[[2]]
+}
+
+# qPCR과 NGS 조성 벡터 간 Bray-Curtis dissimilarity 계산
+calc_bray_curtis_pair <- function(qpcr_value, ngs_value) {
+  keep_idx <- !is.na(qpcr_value) & !is.na(ngs_value)
+  
+  qpcr_value <- qpcr_value[keep_idx]
+  ngs_value <- ngs_value[keep_idx]
+  
+  denominator <- sum(qpcr_value + ngs_value)
+  
+  if (length(qpcr_value) == 0 || denominator == 0) {
+    return(NA_real_)
+  }
+  
+  sum(abs(qpcr_value - ngs_value)) / denominator
+}
+```
+
+# 6. Load and prepare customDB NGS data
+
+```{r load-ngs-data}
+# sample_metadata <-
+#   readr::read_tsv(sample_metadata_path, show_col_types = FALSE) |>
+#   standardize_metadata()
+# 
+# read_one_run <- function(run_row) {
+#   run_row <- dplyr::slice(run_row, 1)
+# 
+#   feature_table_i <- qiime2R::read_qza(run_row$table_qza[[1]])$data
+# 
+#   taxonomy_custom_i <-
+#     read_taxonomy_table(run_row$taxonomy_custom[[1]], "CustomDB BLAST") |>
+#     dplyr::mutate(run_id = run_row$run_id[[1]])
+# 
+#   taxonomy_all_i <- taxonomy_custom_i |>
+#     dplyr::mutate(
+#       preprocess_method = run_row$preprocess_method[[1]],
+#       read_strategy = run_row$read_strategy[[1]],
+#       Paired = run_row$Paired[[1]],
+#       Trimm = run_row$Trimm[[1]]
+#     )
+# 
+#   feature_long_i <-
+#     feature_table_to_long(feature_table_i, unique(taxonomy_all_i$feature_id)) |>
+#     dplyr::left_join(sample_metadata, by = "sample_id") |>
+#     dplyr::mutate(
+#       run_id = run_row$run_id[[1]],
+#       pipeline = run_row$pipeline[[1]],
+#       preprocess_method = run_row$preprocess_method[[1]],
+#       read_strategy = run_row$read_strategy[[1]],
+#       Paired = run_row$Paired[[1]],
+#       Trimm = run_row$Trimm[[1]]
+#     )
+# 
+#   sample_depth_i <- feature_long_i |>
+#     dplyr::group_by(run_id, sample_id, preprocess_method, read_strategy) |>
+#     dplyr::summarise(
+#       total_reads = sum(count, na.rm = TRUE),
+#       .groups = "drop"
+#     )
+# 
+#   list(
+#     taxonomy_all = taxonomy_all_i,
+#     feature_long = feature_long_i,
+#     sample_depth = sample_depth_i
+#   )
+# }
+# 
+# loaded_runs <- run_tbl |>
+#   split(seq_len(nrow(run_tbl))) |>
+#   purrr::map(read_one_run)
+# 
+# taxonomy_all <- loaded_runs |>
+#   purrr::map("taxonomy_all") |>
+#   dplyr::bind_rows()
+# 
+# feature_long <- loaded_runs |>
+#   purrr::map("feature_long") |>
+#   dplyr::bind_rows()
+# 
+# sample_depth <- loaded_runs |>
+#   purrr::map("sample_depth") |>
+#   dplyr::bind_rows()
+```
+
+
+```{r}
+# readr::write_tsv(taxonomy_all, file.path(table_dir, "figure3_taxonomy_all_customdb.tsv"))
+# readr::write_tsv(feature_long, file.path(table_dir, "figure3_feature_table_asv_long_customdb.tsv"))
+# readr::write_tsv(sample_depth, file.path(table_dir, "figure3_sample_depth_customdb.tsv"))
+
+
+taxonomy_all <- readr::read_tsv(file.path(table_dir, "figure3_taxonomy_all_customdb.tsv"))
+feature_long <- readr::read_tsv(file.path(table_dir, "figure2_feature_table_asv_long_all_runs.tsv"))
+sample_depth <- readr::read_tsv(file.path(table_dir, "figure2_sample_depth_all_runs.tsv"))
+
+```
+
+```{r create-ngs-benchmark-long}
+taxa_abundance <- feature_long |>
+  dplyr::select(
+    run_id,
+    feature_id,
+    sample_id,
+    count,
+    DNA_kit,
+    replicate,
+    matrix_type,
+    pipeline,
+    preprocess_method,
+    read_strategy,
+    Paired,
+    Trimm
+  ) |>
+  dplyr::filter(matrix_type == "mock_only") |>
+  dplyr::left_join(
+    taxonomy_all,
+    by = c(
+      "run_id",
+      "feature_id",
+      "preprocess_method",
+      "read_strategy",
+      "Paired",
+      "Trimm"
+    )
+  ) |>
+  dplyr::mutate(
+    BLAST = "CustomDB_BLAST",
+    Genus = dplyr::if_else(is.na(Genus) | Genus == "", "Unclassified", Genus),
+    Species = dplyr::if_else(is.na(Species) | Species == "", "Unclassified", Species)
+  ) |>
+  tidyr::pivot_longer(
+    cols = c(Genus, Species),
+    names_to = "taxonomic_rank",
+    values_to = "taxon"
+  ) |>
+  dplyr::mutate(taxon = dplyr::if_else(is.na(taxon) | taxon == "", "Unclassified", taxon)) |>
+  dplyr::group_by(
+    run_id,
+    sample_id,
+    DNA_kit,
+    replicate,
+    matrix_type,
+    pipeline,
+    preprocess_method,
+    read_strategy,
+    taxonomy_method,
+    BLAST,
+    Paired,
+    Trimm,
+    taxonomic_rank,
+    taxon
+  ) |>
+  dplyr::summarise(count = sum(count, na.rm = TRUE), .groups = "drop") |>
+  dplyr::left_join(
+    sample_depth,
+    by = c("run_id", "sample_id", "preprocess_method", "read_strategy")
+  ) |>
+  dplyr::mutate(
+    total_reads = tidyr::replace_na(total_reads, 0),
+    relative_abundance = dplyr::if_else(total_reads > 0, count / total_reads, 0)
+  )
+
+sample_method_grid <- taxa_abundance |>
+  dplyr::distinct(
+    run_id,
+    sample_id,
+    DNA_kit,
+    replicate,
+    matrix_type,
+    pipeline,
+    preprocess_method,
+    read_strategy,
+    taxonomy_method,
+    BLAST,
+    Paired,
+    Trimm
+  )
+
+taxon_universe <- dplyr::bind_rows(
+  taxa_abundance |> dplyr::distinct(taxonomic_rank, taxon),
+  expected_truth |> dplyr::distinct(taxonomic_rank, taxon)
+) |>
+  dplyr::distinct(taxonomic_rank, taxon)
+
+benchmark_long <- sample_method_grid |>
+  tidyr::crossing(taxon_universe) |>
+  dplyr::left_join(expected_truth, by = c("taxonomic_rank", "taxon")) |>
+  dplyr::mutate(
+    expected_abundance = dplyr::case_when(
+      matrix_type == "mock_only" & !is.na(expected_abundance) ~ expected_abundance,
+      TRUE ~ 0
+    )
+  ) |>
+  dplyr::left_join(
+    taxa_abundance,
+    by = c(
+      "run_id",
+      "sample_id",
+      "DNA_kit",
+      "replicate",
+      "matrix_type",
+      "pipeline",
+      "preprocess_method",
+      "read_strategy",
+      "taxonomy_method",
+      "BLAST",
+      "Paired",
+      "Trimm",
+      "taxonomic_rank",
+      "taxon"
+    )
+  ) |>
+  dplyr::mutate(
+    count = tidyr::replace_na(count, 0),
+    total_reads = tidyr::replace_na(total_reads, 0),
+    relative_abundance = tidyr::replace_na(relative_abundance, 0),
+    Method = paste(Trimm, Paired, sep = "_"),
+    Method = dplyr::recode(
+      Method,
+      "ITSxpress_PE" = "ITSx_PE",
+      "ITSxpress_SE" = "ITSx_SE",
+      "Cutadapt_PE" = "Cutadapt_PE",
+      "Cutadapt_SE" = "Cutadapt_SE"
+    ),
+    DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")),
+    Method = factor(Method, levels = c("ITSx_PE", "ITSx_SE", "Cutadapt_PE", "Cutadapt_SE"))
+  )
+
+benchmark_long_species <- benchmark_long |>
+  dplyr::filter(taxonomic_rank == "Species") |>
+  dplyr::mutate(taxon = harmonize_taxon(taxon, rank = "Species"))
+
+ngs_species_complete <- benchmark_long_species |>
+  dplyr::filter(taxon %in% expected_species) |>
+  dplyr::group_by(
+    run_id,
+    sample_id,
+    DNA_kit,
+    replicate,
+    matrix_type,
+    taxonomy_method,
+    Method,
+    Trimm,
+    Paired,
+    taxon
+  ) |>
+  dplyr::summarise(
+    ngs_relative_abundance = sum(relative_abundance, na.rm = TRUE),
+    expected_abundance = dplyr::first(expected_abundance),
+    .groups = "drop"
+  ) |>
+  dplyr::mutate(taxon = factor(taxon, levels = expected_species))
+
+# readr::write_tsv(benchmark_long_species, file.path(table_dir, "figure3_benchmark_long_species_customdb.tsv"))
+# readr::write_tsv(ngs_species_complete, file.path(table_dir, "figure3_ngs_species_customdb_long.tsv"))
+
+ngs_species_complete
+```
+
+# 7. Load pre-converted qPCR long-format data
+
+```{r load-qpcr-long}
+# qPCR long-format table을 불러온 뒤 필수 컬럼을 보정
+qpcr_raw <- readr::read_tsv(qpcr_long_path, show_col_types = FALSE)
+
+# 선택 컬럼이 없을 때도 downstream 코드가 깨지지 않도록 기본 컬럼 생성
+if (!"qPCR_total" %in% colnames(qpcr_raw)) {
+  qpcr_raw <- qpcr_raw |>
+    dplyr::mutate(qPCR_total = NA_real_)
+}
+
+if (!"qPCR_relative_abundance" %in% colnames(qpcr_raw)) {
+  qpcr_raw <- qpcr_raw |>
+    dplyr::mutate(qPCR_relative_abundance = NA_real_)
+}
+
+if (!"expected_abundance" %in% colnames(qpcr_raw)) {
+  qpcr_raw <- qpcr_raw |>
+    dplyr::mutate(expected_abundance = 0.1)
+}
+
+if (!"qPCR_species_label" %in% colnames(qpcr_raw)) {
+  qpcr_raw <- qpcr_raw |>
+    dplyr::mutate(qPCR_species_label = as.character(taxon))
+}
+
+# qPCR long-format table 정리
+qpcr_long <- qpcr_raw |>
+  dplyr::mutate(
+    sample_id = stringr::str_replace(as.character(sample_id), "^X", ""),
+    DNA_kit = dplyr::case_when(
+      DNA_kit %in% c("DNeasy", "DNeasy Kit") ~ "DNeasy",
+      DNA_kit %in% c("QIAamp", "QIAStool", "QIAStool Kit") ~ "QIAamp",
+      DNA_kit %in% c("Zymo", "ZymoB", "ZymoB Kit") ~ "Zymo",
+      TRUE ~ as.character(DNA_kit)
+    ),
+    replicate = as.character(replicate),
+    matrix_type = as.character(matrix_type),
+    taxon = harmonize_taxon(taxon, rank = "Species"),
+    qPCR_species_label = as.character(qPCR_species_label),
+    qPCR_value = as.numeric(qPCR_value),
+    qPCR_total = as.numeric(qPCR_total),
+    qPCR_relative_abundance = as.numeric(qPCR_relative_abundance),
+    expected_abundance = dplyr::if_else(
+      is.na(as.numeric(expected_abundance)),
+      0.1,
+      as.numeric(expected_abundance)
+    )
+  ) |>
+  dplyr::filter(matrix_type == "mock_only") |>
+  dplyr::filter(taxon %in% expected_species) |>
+  dplyr::group_by(sample_id, DNA_kit, replicate, matrix_type) |>
+  dplyr::mutate(
+    calculated_qPCR_total = sum(qPCR_value, na.rm = TRUE),
+    qPCR_total = dplyr::case_when(
+      !is.na(qPCR_total) ~ qPCR_total,
+      calculated_qPCR_total > 0 ~ calculated_qPCR_total,
+      TRUE ~ NA_real_
+    ),
+    qPCR_relative_abundance = dplyr::case_when(
+      !is.na(qPCR_relative_abundance) ~ qPCR_relative_abundance,
+      calculated_qPCR_total > 0 ~ qPCR_value / calculated_qPCR_total,
+      TRUE ~ NA_real_
+    )
+  ) |>
+  dplyr::ungroup() |>
+  dplyr::select(-calculated_qPCR_total) |>
+  dplyr::mutate(
+    qPCR_bias = qPCR_relative_abundance - expected_abundance,
+    qPCR_relative_deviation_pct = qPCR_bias / expected_abundance * 100,
+    DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")),
+    taxon = factor(taxon, levels = expected_species)
+  )
+
+# readr::write_tsv(qpcr_long, file.path(table_dir, "figure3_qpcr_sheet2_long_used.tsv"))
+
+qpcr_long
+```
+
+# 8. Merge qPCR and NGS data
+
+```{r merge-ngs-qpcr}
+# ngs_qpcr_pair <- ngs_species_complete |>
+#   dplyr::left_join(
+#     qpcr_long |>
+#       dplyr::select(
+#         sample_id,
+#         DNA_kit,
+#         replicate,
+#         matrix_type,
+#         taxon,
+#         qPCR_species_label,
+#         qPCR_value,
+#         qPCR_total,
+#         qPCR_relative_abundance
+#       ),
+#     by = c("sample_id", "DNA_kit", "replicate", "matrix_type", "taxon")
+#   ) |>
+#   dplyr::mutate(
+#     qPCR_NGS_difference = ngs_relative_abundance - qPCR_relative_abundance,
+#     qPCR_NGS_difference_pct_point = qPCR_NGS_difference * 100,
+#     qPCR_NGS_relative_deviation_pct = dplyr::case_when(
+#       qPCR_relative_abundance > 0 ~ qPCR_NGS_difference / qPCR_relative_abundance * 100,
+#       TRUE ~ NA_real_
+#     ),
+#     absolute_qPCR_NGS_difference = abs(qPCR_NGS_difference),
+#     absolute_qPCR_NGS_difference_pct_point = absolute_qPCR_NGS_difference * 100,
+#     absolute_qPCR_NGS_relative_deviation_pct = abs(qPCR_NGS_relative_deviation_pct),
+#     ngs_bias = ngs_relative_abundance - expected_abundance,
+#     qPCR_bias = qPCR_relative_abundance - expected_abundance,
+#     ngs_relative_deviation_pct = ngs_bias / expected_abundance * 100,
+#     qPCR_relative_deviation_pct = qPCR_bias / expected_abundance * 100
+#   )
+# 
+# missing_qpcr_join <- ngs_qpcr_pair |>
+#   dplyr::filter(is.na(qPCR_relative_abundance)) |>
+#   dplyr::distinct(sample_id, DNA_kit, replicate, taxon)
+```
+
+
+```{r}
+# readr::write_tsv(ngs_qpcr_pair, file.path(table_dir, "figure3_ngs_qpcr_paired_long.tsv"))
+# readr::write_tsv(missing_qpcr_join, file.path(table_dir, "figure3_missing_qpcr_join_rows.tsv"))
+
+
+ngs_qpcr_pair <- readr::read_tsv(file.path(table_dir, "figure3_ngs_qpcr_paired_long.tsv"))
+missing_qpcr_join <- readr::read_tsv(file.path(table_dir, "figure3_missing_qpcr_join_rows.tsv"))
+
+
+missing_qpcr_join
+ngs_qpcr_pair
+```
+
+
+# 9. Primary qPCR-NGS comparison using ITSxpress_SE
+
+```{r primary-dataset}
+# Primary dataset: customDB NGS result from ITSxpress_SE only
+ngs_qpcr_primary <- ngs_qpcr_pair |>
+  dplyr::filter(Method == primary_method) |>
+  dplyr::mutate(
+    DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")),
+    taxon = factor(taxon, levels = expected_species)
+  )
+
+# readr::write_tsv(
+#   ngs_qpcr_primary,
+#   file.path(table_dir, "figure3_primary_ITSxSE_ngs_qpcr_paired_long.tsv")
+# )
+
+ngs_qpcr_primary
+```
+
+```{r}
+# Wed Aug  5 12:38:00 2026 ------------------------------
+
+
+ngs_qpcr_primary2 <- ngs_qpcr_primary %>%
+  group_by(taxon) %>%
+  summarise(
+    ngs_relative_abundance_maen = mean(ngs_relative_abundance),
+    qPCR_relative_abundance_maen = mean(qPCR_relative_abundance),
+    ngs_relative_abundance_sd = sd(ngs_relative_abundance),
+    qPCR_relative_abundance_sd = sd(qPCR_relative_abundance)
+  ) %>%
+  mutate(qPCR_rel = paste0(
+    round(qPCR_relative_abundance_maen * 100, 2),
+    "__",
+    round(qPCR_relative_abundance_sd * 100, 2)
+  ),
+  NGS_rel = paste0(
+    round(ngs_relative_abundance_maen * 100, 2),
+    "__",
+    round(ngs_relative_abundance_sd * 100, 2)
+  ))
+
+readr::write_tsv(
+  ngs_qpcr_primary2,
+  file.path(
+    table_dir,
+    "figure3_primary_ITSxSE_ngs_qpcr_Species.tsv"
+  )
+)
+
+ngs_qpcr_primary
+
+
+```
+
+
+```{r concordance-function}
+# qPCR-NGS concordance metrics
+calc_concordance <- function(data) {
+  data |>
+    dplyr::summarise(
+      n = sum(stats::complete.cases(qPCR_relative_abundance, ngs_relative_abundance)),
+      n_sample = dplyr::n_distinct(sample_id),
+      n_species = dplyr::n_distinct(taxon),
+      spearman_rho = safe_cor_value(qPCR_relative_abundance, ngs_relative_abundance, method = "spearman"),
+      spearman_p = safe_cor_p(qPCR_relative_abundance, ngs_relative_abundance, method = "spearman"),
+      pearson_r = safe_cor_value(qPCR_relative_abundance, ngs_relative_abundance, method = "pearson"),
+      pearson_p = safe_cor_p(qPCR_relative_abundance, ngs_relative_abundance, method = "pearson"),
+      lm_R2 = safe_lm_r2(qPCR_relative_abundance, ngs_relative_abundance),
+      lm_slope = safe_lm_slope(qPCR_relative_abundance, ngs_relative_abundance),
+      RMSE_between_qPCR_NGS = sqrt(mean((ngs_relative_abundance - qPCR_relative_abundance)^2, na.rm = TRUE)),
+      MAE_between_qPCR_NGS = mean(abs(ngs_relative_abundance - qPCR_relative_abundance), na.rm = TRUE),
+      mean_abs_difference_pct_point = mean(absolute_qPCR_NGS_difference_pct_point, na.rm = TRUE),
+      mean_abs_relative_deviation_pct = mean(absolute_qPCR_NGS_relative_deviation_pct, na.rm = TRUE),
+      .groups = "drop"
+    )
+}
+
+
+```
+
+```{r primary-concordance-tables}
+# Primary kit-level qPCR-NGS concordance using ITSxpress_SE
+# concordance_primary_by_kit <- ngs_qpcr_primary |>
+#   dplyr::group_by(DNA_kit) |>
+#   calc_concordance() |>
+#   dplyr::arrange(dplyr::desc(spearman_rho))
+
+
+# DNA kit별 qPCR-NGS concordance metric 계산
+concordance_primary_by_kit <- ngs_qpcr_primary |>
+  dplyr::group_by(DNA_kit) |>
+  dplyr::summarise(
+    n = sum(stats::complete.cases(qPCR_relative_abundance, ngs_relative_abundance)),
+    n_sample = dplyr::n_distinct(sample_id),
+    n_species = dplyr::n_distinct(taxon),
+    spearman_rho = safe_cor_value(qPCR_relative_abundance, ngs_relative_abundance, method = "spearman"),
+    spearman_p = safe_cor_p(qPCR_relative_abundance, ngs_relative_abundance, method = "spearman"),
+    pearson_r = safe_cor_value(qPCR_relative_abundance, ngs_relative_abundance, method = "pearson"),
+    pearson_p = safe_cor_p(qPCR_relative_abundance, ngs_relative_abundance, method = "pearson"),
+    lm_R2 = safe_lm_r2(qPCR_relative_abundance, ngs_relative_abundance),
+    lm_slope = safe_lm_slope(qPCR_relative_abundance, ngs_relative_abundance),
+    Bray_Curtis_between_qPCR_NGS = calc_bray_curtis_pair(qPCR_relative_abundance, ngs_relative_abundance),
+    RMSE_between_qPCR_NGS = sqrt(mean((ngs_relative_abundance - qPCR_relative_abundance)^2, na.rm = TRUE)),
+    MAE_between_qPCR_NGS = mean(abs(ngs_relative_abundance - qPCR_relative_abundance), na.rm = TRUE),
+    mean_abs_difference_pct_point = mean(absolute_qPCR_NGS_difference_pct_point, na.rm = TRUE),
+    mean_abs_relative_deviation_pct = mean(absolute_qPCR_NGS_relative_deviation_pct, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  dplyr::arrange(dplyr::desc(spearman_rho))
+
+
+# Overall primary concordance irrespective of kit
+concordance_primary_overall <- ngs_qpcr_primary |>
+  calc_concordance() |>
+  dplyr::mutate(comparison = paste0("Overall_", primary_method))
+
+# readr::write_tsv(concordance_primary_by_kit, file.path(table_dir, "figure3_primary_ITSxSE_qpcr_ngs_concordance_by_kit.tsv"))
+# readr::write_tsv(concordance_primary_overall, file.path(table_dir, "figure3_primary_ITSxSE_qpcr_ngs_concordance_overall.tsv"))
+
+concordance_primary_by_kit
+concordance_primary_overall
+```
+
+```{r primary-bias-tables}
+# Primary species-level qPCR-NGS bias by kit
+primary_qpcr_ngs_bias_by_species <- ngs_qpcr_primary |>
+  dplyr::group_by(DNA_kit, taxon) |>
+  dplyr::summarise(
+    n = sum(stats::complete.cases(qPCR_relative_abundance, ngs_relative_abundance)),
+    qPCR_mean = mean(qPCR_relative_abundance, na.rm = TRUE),
+    qPCR_sd = stats::sd(qPCR_relative_abundance, na.rm = TRUE),
+    NGS_mean = mean(ngs_relative_abundance, na.rm = TRUE),
+    NGS_sd = stats::sd(ngs_relative_abundance, na.rm = TRUE),
+    expected_abundance = 0.1,
+    mean_NGS_minus_qPCR = mean(qPCR_NGS_difference, na.rm = TRUE),
+    mean_NGS_minus_qPCR_pct_point = mean(qPCR_NGS_difference_pct_point, na.rm = TRUE),
+    mean_relative_deviation_from_qPCR_pct = mean(qPCR_NGS_relative_deviation_pct, na.rm = TRUE),
+    mean_abs_NGS_minus_qPCR_pct_point = mean(absolute_qPCR_NGS_difference_pct_point, na.rm = TRUE),
+    NGS_bias_from_expected = NGS_mean - expected_abundance,
+    qPCR_bias_from_expected = qPCR_mean - expected_abundance,
+    .groups = "drop"
+  ) |>
+  dplyr::mutate(
+    taxon = factor(taxon, levels = expected_species),
+    DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo"))
+  ) |>
+  dplyr::arrange(DNA_kit, taxon)
+
+primary_kit_bias_summary <- primary_qpcr_ngs_bias_by_species |>
+  dplyr::group_by(DNA_kit) |>
+  dplyr::summarise(
+    mean_abs_NGS_minus_qPCR_pct_point = mean(mean_abs_NGS_minus_qPCR_pct_point, na.rm = TRUE),
+    median_abs_NGS_minus_qPCR_pct_point = stats::median(mean_abs_NGS_minus_qPCR_pct_point, na.rm = TRUE),
+    mean_abs_relative_deviation_from_qPCR_pct = mean(abs(mean_relative_deviation_from_qPCR_pct), na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  dplyr::arrange(mean_abs_NGS_minus_qPCR_pct_point)
+
+# readr::write_tsv(primary_qpcr_ngs_bias_by_species, file.path(table_dir, "figure3_primary_ITSxSE_qpcr_ngs_bias_by_kit_species.tsv"))
+# readr::write_tsv(primary_kit_bias_summary, file.path(table_dir, "figure3_primary_ITSxSE_qpcr_ngs_bias_by_kit_summary.tsv"))
+
+primary_qpcr_ngs_bias_by_species
+primary_kit_bias_summary
+```
+
+# 10. Primary Figure 3 plots
+
+```{r figure3a-primary-scatter, fig.width=10, fig.height=3.5}
+# Figure 3A: qPCR-NGS scatter focused on DNA kit using ITSxpress_SE
+primary_label_df <- concordance_primary_by_kit |>
+  dplyr::mutate(label = paste0("rho = ", sprintf("%.2f", spearman_rho), "\nR² = ", sprintf("%.2f", lm_R2)))
+
+p_fig3A_primary <- ggplot2::ggplot(
+  ngs_qpcr_primary,
+  ggplot2::aes(
+    x = qPCR_relative_abundance,
+    y = ngs_relative_abundance,
+    color = taxon
+  )
+) +
+  ggplot2::geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    color = "grey40",
+    linewidth = 0.5
+  ) +
+  ggplot2::geom_point(size = 2.2, alpha = 0.85) +
+  ggplot2::geom_smooth(
+    method = "lm",
+    se = FALSE,
+    linewidth = 0.5,
+    color = "black"
+  ) +
+  # ggplot2::coord_fixed(ratio = 1)+
+  ggplot2::geom_text(
+    data = primary_label_df,
+    ggplot2::aes(x = Inf, y = 0, label = label),
+    inherit.aes = FALSE,
+    hjust = 1,
+    vjust = -1,
+    size = 3.2
+  ) +
+  ggplot2::scale_color_manual(values = taxa_colors[expected_species], drop = FALSE) +
+  ggplot2::scale_x_continuous(labels = scales::percent_format(accuracy = 1), limits = c(0, NA)) +
+  ggplot2::scale_y_continuous(labels = scales::percent_format(accuracy = 1), limits = c(0, NA)) +
+  facet_wrap(ggplot2::vars(DNA_kit), nrow = 1) +
+  ggplot2::labs(x = "qPCR ITS2 relative abundance (%)", y = "NGS relative abundance (%)", color = "Species") +
+  fig_theme(base_size = 11) +
+  ggplot2::theme(
+    # legend.position = "bottom",
+    legend.text = ggplot2::element_text(size = 7),
+    legend.key.size = grid::unit(0.35, "cm")
+  )
+
+p_fig3A_primary
+
+# ggplot2::ggsave(file.path(figure_dir, "figure3A_primary_ITSxSE_qpcr_ngs_scatter_by_kit.png"), p_fig3A_primary, width = 10, height = 4.5, dpi = 300)
+# ggplot2::ggsave(file.path(figure_dir, "figure3A_primary_ITSxSE_qpcr_ngs_scatter_by_kit.pdf"), p_fig3A_primary, width = 10, height = 4.5)
+```
+
+
+
+
+```{r figure3b-primary-concordance, fig.width=7.5, fig.height=4.5}
+# Figure 3B: kit-level concordance and error metrics using ITSxpress_SE
+concordance_primary_plot_df <- concordance_primary_by_kit |>
+  dplyr::select(DNA_kit, spearman_rho, lm_R2, Bray_Curtis_between_qPCR_NGS, MAE_between_qPCR_NGS) |>
+  tidyr::pivot_longer(
+    cols = c(spearman_rho, lm_R2, Bray_Curtis_between_qPCR_NGS, MAE_between_qPCR_NGS),
+    names_to = "metric",
+    values_to = "value"
+  ) |>
+  dplyr::mutate(
+    metric = dplyr::recode(
+      metric,
+      "spearman_rho" = "Spearman rho",
+      "lm_R2" = "R²",
+      "Bray_Curtis_between_qPCR_NGS" = "Bray–Curtis",
+      "MAE_between_qPCR_NGS" = "MAE"
+    ),
+    metric = factor(metric, levels = c("Spearman rho", "R²", "Bray–Curtis", "MAE"))
+  )
+
+# readr::write_tsv(concordance_primary_plot_df, file.path(table_dir, "figure3_primary_ITSxSE_qpcr_ngs_concordance_for_plot.tsv"))
+
+
+p_fig3B_primary <- ggplot2::ggplot(
+  concordance_primary_plot_df,
+  ggplot2::aes(x = DNA_kit, y = value, fill = DNA_kit)
+) +
+  ggplot2::geom_col(width = 0.65, color = "black", linewidth = 0.25) +
+  ggplot2::geom_text(ggplot2::aes(label = sprintf("%.2f", value)), vjust = -0.35, size = 3.0) +
+  ggplot2::scale_fill_manual(values = kit_colors) +
+  ggh4x::facet_wrap2(ggplot2::vars(metric), nrow = 1, scales = "free_y") +
+  ggplot2::labs(x = NULL, y = NULL) +
+  fig_theme(base_size = 12) +
+  ggplot2::theme(legend.position = "none")
+
+p_fig3B_primary
+
+
+# ggplot2::ggsave(file.path(figure_dir, "figure3B_primary_ITSxSE_qpcr_ngs_concordance_by_kit.png"), p_fig3B_primary, width = 7.5, height = 4.5, dpi = 300)
+# ggplot2::ggsave(file.path(figure_dir, "figure3B_primary_ITSxSE_qpcr_ngs_concordance_by_kit.pdf"), p_fig3B_primary, width = 7.5, height = 4.5)
+```
+
+```{r figure3c-primary-bias, fig.width=11, fig.height=4.8}
+# Figure 3C: species-level qPCR-NGS bias using ITSxpress_SE
+p_fig3C_primary <- ggplot2::ggplot(
+  primary_qpcr_ngs_bias_by_species,
+  ggplot2::aes(x = taxon, y = mean_NGS_minus_qPCR_pct_point, fill = DNA_kit)
+) +
+  ggplot2::geom_hline(yintercept = 0, linetype = "dashed", color = "grey40", linewidth = 0.5) +
+  ggplot2::geom_col(position = ggplot2::position_dodge(width = 0.75), width = 0.65, color = "black", linewidth = 0.15) +
+  ggplot2::scale_fill_manual(values = kit_colors) +
+  ggplot2::labs(x = NULL, y = "NGS - qPCR relative abundance\n(percentage points)", fill = "DNA kit") +
+  fig_theme(base_size = 11) +
+  ggplot2::theme(legend.position = "top", axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1, color = "black", face = "italic"))
+
+p_fig3C_primary
+
+# ggplot2::ggsave(file.path(figure_dir, "figure3C_primary_ITSxSE_qpcr_ngs_bias_by_kit_species.png"), p_fig3C_primary, width = 11, height = 4.8, dpi = 300)
+# ggplot2::ggsave(file.path(figure_dir, "figure3C_primary_ITSxSE_qpcr_ngs_bias_by_kit_species.pdf"), p_fig3C_primary, width = 11, height = 4.8)
+```
+
+# 11. Statistical models for primary qPCR-NGS bias
+
+```{r primary-statistics}
+# Main statistical question: does qPCR-NGS bias differ by DNA kit in the primary ITSxpress_SE result?
+primary_stat_df <- ngs_qpcr_primary |>
+  dplyr::filter(!is.na(absolute_qPCR_NGS_difference_pct_point)) |>
+  dplyr::mutate(DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")), taxon = factor(taxon, levels = expected_species))
+
+model_primary_abs_bias_pp_lm <- stats::lm(absolute_qPCR_NGS_difference_pct_point ~ DNA_kit, data = primary_stat_df)
+primary_abs_bias_pp_lm_anova <- data.frame(stats::anova(model_primary_abs_bias_pp_lm)) |>
+  tibble::rownames_to_column("variable")
+
+# readr::write_tsv(primary_abs_bias_pp_lm_anova, file.path(table_dir, "figure3_primary_ITSxSE_abs_qpcr_ngs_bias_pct_point_lm_anova.tsv"))
+
+pairwise_matrix <- stats::pairwise.wilcox.test(
+  x = primary_stat_df$absolute_qPCR_NGS_difference_pct_point,
+  g = primary_stat_df$DNA_kit,
+  p.adjust.method = "BH"
+)
+
+primary_pairwise_kit_test <- as.data.frame(as.table(pairwise_matrix$p.value)) |>
+  dplyr::filter(!is.na(Freq)) |>
+  dplyr::rename(group1 = Var1, group2 = Var2, p_adj = Freq)
+
+# readr::write_tsv(primary_pairwise_kit_test, file.path(table_dir, "figure3_primary_ITSxSE_abs_bias_pairwise_wilcox_by_kit.tsv"))
+
+if (requireNamespace("lmerTest", quietly = TRUE)) {
+  model_primary_abs_bias_pp_lmer <- lmerTest::lmer(absolute_qPCR_NGS_difference_pct_point ~ DNA_kit + (1 | taxon), data = primary_stat_df)
+  primary_abs_bias_pp_lmer_anova <- data.frame(stats::anova(model_primary_abs_bias_pp_lmer)) |>
+    tibble::rownames_to_column("variable")
+  # readr::write_tsv(primary_abs_bias_pp_lmer_anova, file.path(table_dir, "figure3_primary_ITSxSE_abs_qpcr_ngs_bias_pct_point_lmer_anova.tsv"))
+  primary_abs_bias_pp_lmer_anova
+}
+
+primary_abs_bias_pp_lm_anova
+primary_pairwise_kit_test
+```
+
+# 12. Sensitivity analysis across processing methods
+
+```{r sensitivity-concordance-tables}
+# Secondary analysis: check whether kit-level qPCR-NGS concordance is consistent across processing methods
+concordance_by_kit_method <- ngs_qpcr_pair |>
+  dplyr::group_by(DNA_kit, Method) |>
+  calc_concordance() |>
+  dplyr::arrange(Method, dplyr::desc(spearman_rho))
+
+concordance_by_method <- ngs_qpcr_pair |>
+  dplyr::group_by(Method) |>
+  calc_concordance() |>
+  dplyr::arrange(dplyr::desc(spearman_rho))
+
+# readr::write_tsv(concordance_by_kit_method, file.path(table_dir, "figure3_sensitivity_qpcr_ngs_concordance_by_kit_method.tsv"))
+# readr::write_tsv(concordance_by_method, file.path(table_dir, "figure3_sensitivity_qpcr_ngs_concordance_by_method.tsv"))
+
+concordance_by_kit_method
+concordance_by_method
+```
+
+```{r figure3s1-sensitivity-concordance, fig.width=10, fig.height=5}
+# Sensitivity plot: kit-level concordance across all processing methods
+p_fig3S1_sensitivity <- ggplot2::ggplot(
+  concordance_by_kit_method,
+  ggplot2::aes(x = DNA_kit, y = spearman_rho, fill = DNA_kit)
+) +
+  ggplot2::geom_col(width = 0.65, color = "black", linewidth = 0.25) +
+  ggplot2::geom_text(ggplot2::aes(label = sprintf("%.2f", spearman_rho)), vjust = -0.35, size = 3.0) +
+  ggplot2::scale_fill_manual(values = kit_colors) +
+  ggplot2::scale_y_continuous(limits = c(0, 1), expand = ggplot2::expansion(mult = c(0, 0.08))) +
+  ggh4x::facet_wrap2(ggplot2::vars(Method), nrow = 1) +
+  ggplot2::labs(x = NULL, y = "Spearman's rho") +
+  fig_theme(base_size = 12) +
+  ggplot2::theme(legend.position = "none")
+
+p_fig3S1_sensitivity
+
+# ggplot2::ggsave(file.path(figure_dir, "figure3S1_sensitivity_qpcr_ngs_spearman_by_kit_method.png"), p_fig3S1_sensitivity, width = 10, height = 5, dpi = 300)
+# ggplot2::ggsave(file.path(figure_dir, "figure3S1_sensitivity_qpcr_ngs_spearman_by_kit_method.pdf"), p_fig3S1_sensitivity, width = 10, height = 5)
+```
+
+```{r sensitivity-statistics}
+# Sensitivity model: kit and processing effects on qPCR-NGS bias
+sensitivity_stat_df <- ngs_qpcr_pair |>
+  dplyr::filter(!is.na(absolute_qPCR_NGS_difference_pct_point)) |>
+  dplyr::mutate(DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")), Method = factor(Method, levels = method_levels), taxon = factor(taxon, levels = expected_species))
+
+model_sensitivity_abs_bias_lm <- stats::lm(absolute_qPCR_NGS_difference_pct_point ~ DNA_kit + Method, data = sensitivity_stat_df)
+sensitivity_abs_bias_lm_anova <- data.frame(stats::anova(model_sensitivity_abs_bias_lm)) |>
+  tibble::rownames_to_column("variable")
+
+# readr::write_tsv(sensitivity_abs_bias_lm_anova, file.path(table_dir, "figure3_sensitivity_abs_qpcr_ngs_bias_pct_point_lm_anova.tsv"))
+
+if (requireNamespace("lmerTest", quietly = TRUE)) {
+  model_sensitivity_abs_bias_lmer <- lmerTest::lmer(absolute_qPCR_NGS_difference_pct_point ~ DNA_kit + Method + (1 | taxon), data = sensitivity_stat_df)
+  sensitivity_abs_bias_lmer_anova <- data.frame(stats::anova(model_sensitivity_abs_bias_lmer)) |>
+    tibble::rownames_to_column("variable")
+  # readr::write_tsv(sensitivity_abs_bias_lmer_anova, file.path(table_dir, "figure3_sensitivity_abs_qpcr_ngs_bias_pct_point_lmer_anova.tsv"))
+  sensitivity_abs_bias_lmer_anova
+}
+
+sensitivity_abs_bias_lm_anova
+```
+
+# 13. Figure 3 table bundle
+
+```{r table-bundle}
+figure3_main_summary <- list(
+  qPCR_long_used = qpcr_long,
+  NGS_qPCR_primary_ITSxSE = ngs_qpcr_primary,
+  Primary_concordance_by_kit = concordance_primary_by_kit,
+  Primary_bias_by_kit_species = primary_qpcr_ngs_bias_by_species,
+  Primary_kit_bias_summary = primary_kit_bias_summary,
+  Sensitivity_concordance_by_kit_method = concordance_by_kit_method,
+  Sensitivity_concordance_by_method = concordance_by_method
+)
+
+# if (requireNamespace("writexl", quietly = TRUE)) {
+#   writexl::write_xlsx(figure3_main_summary, path = file.path(table_dir, "figure3_primary_ITSxSE_ngs_qpcr_comparison_tables.xlsx"))
+# }
+```
+
+# 14. Suggested result wording
+
+
+```{r result-wording, results='asis'}
+best_kit <- concordance_primary_by_kit |>
+  dplyr::slice_max(order_by = spearman_rho, n = 1, with_ties = FALSE) |>
+  dplyr::pull(DNA_kit)
+
+ordered_kit_text <- concordance_primary_by_kit |>
+  dplyr::arrange(dplyr::desc(spearman_rho)) |>
+  dplyr::mutate(summary = paste0(DNA_kit, " (Spearman's rho = ", sprintf("%.2f", spearman_rho), ", R² = ", sprintf("%.2f", lm_R2), ")")) |>
+  dplyr::pull(summary) |>
+  paste(collapse = ", followed by ")
+
+best_bias_kit <- primary_kit_bias_summary |>
+  dplyr::slice_min(order_by = mean_abs_NGS_minus_qPCR_pct_point, n = 1, with_ties = FALSE) |>
+  dplyr::pull(DNA_kit)
+
+cat("Using the ITSxpress_SE customDB result as the primary NGS readout, ", best_kit,
+    " showed the closest concordance between qPCR-based ITS2 quantification and amplicon sequencing. The kit-level concordance was ordered as ",
+    ordered_kit_text, ". ", best_bias_kit,
+    " showed the smallest mean absolute qPCR-NGS difference at the species level. These results indicate that kit-dependent qPCR-NGS agreement should be interpreted separately from preprocessing-level benchmark accuracy and from agreement with the expected mock composition.\n\n", sep = "")
+
+cat("For Figure 3C, the y-axis represents NGS minus qPCR relative abundance in percentage points. Negative values indicate lower NGS-derived abundance than qPCR-derived abundance, whereas positive values indicate higher NGS-derived abundance than qPCR-derived abundance. This should not be described as a detection rate.\n")
+```
+
+```{r fig.width=12, fig.height=12}
+
+
+# Figure 3 main panel 조합
+p_fig3A_for_main <- p_fig3A_primary +
+  ggplot2::theme(
+    legend.position = "bottom",
+    legend.text = ggplot2::element_text(size = 6),
+    legend.key.size = grid::unit(0.30, "cm")
+  )
+
+p_fig3B_for_main <- p_fig3B_primary +
+  ggplot2::theme(
+    legend.position = "none",
+    axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+p_fig3C_for_main <- p_fig3C_primary +
+  ggplot2::theme(
+    legend.position = "top",
+    axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+figure3_main <- 
+  p_fig3A_for_main/
+     p_fig3B_for_main /
+  p_fig3C_for_main +
+  patchwork::plot_layout(
+    heights = c(1.2, 0.7,  1),
+    guides = "collect"
+  ) +
+  patchwork::plot_annotation(
+    tag_levels = "A"
+  ) &
+  ggplot2::theme(
+    legend.position = "bottom"
+  )
+
+figure3_main
+```
+
+
+```{r fig.width=12, fig.height=10}
+
+figure3_main
+# 
+# ggplot2::ggsave(
+#   file.path(figure_dir, "figure3_main_qpcr_ngs_ITSxSE_customDB_patchwork.png"),
+#   figure3_main,
+#   width = 12,
+#   height = 12,
+#   dpi = 300
+# )
+# 
+# ggplot2::ggsave(
+#   file.path(figure_dir, "figure3_main_qpcr_ngs_ITSxSE_customDB_patchwork.pdf"),
+#   figure3_main,
+#   width = 12,
+#   height = 12
+# )
+
+```
+
+
+# 15. save plot 
+```{r}
+# devtools::install_github("JBUH-skin-microbiome/jbsmRpackage")
+
+library(jbsmRpackage)
+library(officer)
+library(rvg)
+
+path = paste0(analysis_dir, "/")
+
+pptx_name = "Figure3_manuscript.pptx"
+pptx_path = paste0(path, pptx_name)
+
+make_pptx(pptx_path)
+list.files(path)
+```
+
+
+```{r, fig.width=7, fig.height=2.7}
+
+
+read_pptx(pptx_path) %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with( dml(ggobj = p_fig3A_for_main),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 7,
+            height = 3,
+            bg = "transparent"
+          )) %>%
+  print(target = pptx_path)
+```
+
+```{r, fig.width=10, fig.height=3.5}
+
+p_fig3B_for_main
+
+read_pptx(pptx_path) %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with( dml(ggobj = p_fig3B_for_main),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 7,
+            height = 3,
+            bg = "transparent"
+          )) %>%
+  print(target = pptx_path)
+```
+
+
+
+```{r, fig.width=10, fig.height=3.5}
+
+p_fig3C_for_main
+
+read_pptx(pptx_path) %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with( dml(ggobj = p_fig3C_for_main),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 7,
+            height = 3,
+            bg = "transparent"
+          )) %>%
+  print(target = pptx_path)
+```
+
+
+Supple 
+```{r, eval=FALSE}
+# Thu Jul 30 15:45:03 2026 ------------------------------
+
+tableS8 <- concordance_primary_plot_df %>% 
+  pivot_wider(id_cols = DNA_kit, names_from = metric, values_from = value)
+readr::write_tsv(tableS8, file.path(table_dir, "figure3_concordance_summary.tsv"))
+
+
+
+```
+
+
+#16.  PCoA 
+
+## 1) 샘플 별 
+```{r}
+
+# Tue Aug  4 20:19:53 2026 ------------------------------
+library(phyloseq)
+library(vegan)
+library(permute)
+library(patchwork)
+
+
+# qPCR과 NGS 상대풍부도를 platform별 long format으로 변환
+primary_pcoa_long <- ngs_qpcr_primary |>
+  dplyr::select(
+    sample_id,
+    DNA_kit,
+    replicate,
+    taxon,
+    qPCR_relative_abundance,
+    ngs_relative_abundance
+  ) |>
+  tidyr::pivot_longer(
+    cols = c(qPCR_relative_abundance, ngs_relative_abundance),
+    names_to = "Platform",
+    values_to = "relative_abundance"
+  ) |>
+  dplyr::mutate(
+    Platform = dplyr::recode(
+      Platform,
+      "qPCR_relative_abundance" = "qPCR",
+      "ngs_relative_abundance" = "NGS"
+    ),
+    DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")),
+    Platform = factor(Platform, levels = c("qPCR", "NGS")),
+    taxon = factor(taxon, levels = expected_species),
+    pair_id = paste(sample_id, DNA_kit, replicate, sep = "__"),
+    analysis_sample_id = paste(sample_id, DNA_kit, replicate, Platform, sep = "__")
+  ) |>
+  dplyr::filter(!is.na(relative_abundance), !is.na(taxon)) |>
+  dplyr::group_by(analysis_sample_id,
+                  pair_id,
+                  sample_id,
+                  DNA_kit,
+                  replicate,
+                  Platform,
+                  taxon) |>
+  dplyr::summarise(
+    relative_abundance = sum(relative_abundance, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+```{
+r
+}
+
+# qPCR과 NGS profile별 상대풍부도 합계를 확인
+primary_pcoa_profile_sum <- primary_pcoa_long |>
+dplyr::group_by(analysis_sample_id, DNA_kit, Platform) |>
+dplyr::summarise(profile_sum = sum(relative_abundance, na.rm = TRUE),
+.groups = "drop")
+
+primary_pcoa_profile_sum
+
+# 각 qPCR 및 NGS profile의 합이 1이 되도록 재정규화
+primary_pcoa_long <- primary_pcoa_long |>
+dplyr::group_by(analysis_sample_id) |>
+dplyr::mutate(
+profile_total = sum(relative_abundance, na.rm = TRUE),
+relative_abundance = dplyr::if_else(profile_total > 0, relative_abundance / profile_total, 0)
+) |>
+dplyr::ungroup() |>
+dplyr::select(-profile_total)
+
+```
+
+```{r}
+# Species-level relative abundance matrix를 생성
+primary_pcoa_otu_mat <- primary_pcoa_long |>
+  dplyr::select(taxon, analysis_sample_id, relative_abundance) |>
+  tidyr::pivot_wider(names_from = analysis_sample_id,
+                     values_from = relative_abundance,
+                     values_fill = 0) |>
+  tibble::column_to_rownames("taxon") |>
+  data.matrix()
+
+primary_pcoa_otu_mat[is.na(primary_pcoa_otu_mat)] <- 0
+# qPCR 및 NGS profile의 sample metadata를 생성
+primary_pcoa_sample_meta <- primary_pcoa_long |>
+  dplyr::distinct(analysis_sample_id,
+                  pair_id,
+                  sample_id,
+                  DNA_kit,
+                  replicate,
+                  Platform) |>
+  tibble::column_to_rownames("analysis_sample_id") |>
+  data.frame(check.names = FALSE)
+
+# OTU matrix와 metadata의 sample 순서를 일치시킴
+primary_pcoa_sample_meta <- primary_pcoa_sample_meta[colnames(primary_pcoa_otu_mat), , drop = FALSE]
+
+stopifnot(identical(
+  colnames(primary_pcoa_otu_mat),
+  rownames(primary_pcoa_sample_meta)
+))
+
+# Species 이름을 포함하는 taxonomy table을 생성
+primary_pcoa_tax_mat <- data.frame(
+  Species = rownames(primary_pcoa_otu_mat),
+  row.names = rownames(primary_pcoa_otu_mat)
+) |>
+  as.matrix()
+
+# Species-level qPCR 및 NGS phyloseq object를 생성
+primary_qpcr_ngs_ps <- phyloseq::phyloseq(
+  phyloseq::otu_table(primary_pcoa_otu_mat, taxa_are_rows = TRUE),
+  phyloseq::sample_data(primary_pcoa_sample_meta),
+  phyloseq::tax_table(primary_pcoa_tax_mat)
+)
+
+primary_qpcr_ngs_ps
+```
+
+```{r}
+# 문자형 taxonomy matrix를 생성
+primary_pcoa_tax_mat <- matrix(
+  rownames(primary_pcoa_otu_mat),
+  ncol = 1,
+  dimnames = list(
+    rownames(primary_pcoa_otu_mat),
+    "Species"
+  )
+)
+
+
+# qPCR과 NGS 상대풍부도를 platform별 long format으로 변환
+primary_pcoa_long <- ngs_qpcr_primary |>
+  dplyr::select(
+    sample_id,
+    DNA_kit,
+    replicate,
+    taxon,
+    qPCR_relative_abundance,
+    ngs_relative_abundance
+  ) |>
+  tidyr::pivot_longer(
+    cols = c(qPCR_relative_abundance, ngs_relative_abundance),
+    names_to = "Platform",
+    values_to = "relative_abundance"
+  ) |>
+  dplyr::mutate(
+    Platform = dplyr::recode(
+      Platform,
+      "qPCR_relative_abundance" = "qPCR",
+      "ngs_relative_abundance" = "NGS"
+    ),
+    DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")),
+    Platform = factor(Platform, levels = c("qPCR", "NGS")),
+    taxon = factor(taxon, levels = expected_species),
+    pair_id = paste(sample_id, DNA_kit, replicate, sep = "__"),
+    analysis_sample_id = paste(sample_id, DNA_kit, replicate, Platform, sep = "__")
+  ) |>
+  dplyr::filter(!is.na(relative_abundance), !is.na(taxon)) |>
+  dplyr::group_by(analysis_sample_id,
+                  pair_id,
+                  sample_id,
+                  DNA_kit,
+                  replicate,
+                  Platform,
+                  taxon) |>
+  dplyr::summarise(
+    relative_abundance = sum(relative_abundance, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+```
+
+```{r}
+# Bray-Curtis distance를 기반으로 PCoA를 계산
+set.seed(123)
+
+primary_qpcr_ngs_bray_ord <- phyloseq::ordinate(primary_qpcr_ngs_ps, method = "PCoA", distance = "bray")
+
+# PCoA 좌표와 sample metadata를 결합
+primary_qpcr_ngs_pcoa_df <- primary_qpcr_ngs_bray_ord$vectors[, 1:2, drop = FALSE] |>
+  data.frame() |>
+  tibble::rownames_to_column("analysis_sample_id") |>
+  dplyr::rename(PCoA1 = Axis.1, PCoA2 = Axis.2) |>
+  dplyr::left_join(primary_pcoa_sample_meta |>
+                     tibble::rownames_to_column("analysis_sample_id"),
+                   by = "analysis_sample_id") |>
+  dplyr::mutate(DNA_kit = factor(DNA_kit, levels = c("DNeasy", "QIAamp", "Zymo")),
+                Platform = factor(Platform, levels = c("qPCR", "NGS")))
+
+# PCoA 각 축의 설명력을 계산
+primary_pcoa_relative_eig <- primary_qpcr_ngs_bray_ord$values$Relative_eig
+
+primary_pcoa1_percent <- round(primary_pcoa_relative_eig[1] * 100, 1)
+
+primary_pcoa2_percent <- round(primary_pcoa_relative_eig[2] * 100, 1)
+```
+
+
+```{r}
+# qPCR과 NGS platform의 표시 형태를 지정
+kit_colors <- c(
+  "DNeasy" = "#66C2A5",
+  "QIAamp" = "#FC8D62",
+  "Zymo" = "#8DA0CB"
+)
+
+platform_shapes <- c("qPCR" = 21, "NGS" = 24)
+
+# 동일 sample의 qPCR과 NGS profile을 연결하여 kit별 PCoA를 그림
+p_fig3D_primary_pcoa <- ggplot(
+  primary_qpcr_ngs_pcoa_df,
+  aes(x = PCoA1, y = PCoA2)) +
+  geom_vline(xintercept = 0, color = "grey85", linewidth = 0.4) +
+  geom_hline(yintercept = 0, color = "grey85", linewidth = 0.4) +
+  geom_line(
+    aes(group = pair_id),
+    color = "grey55",
+    linewidth = 0.6,
+    alpha = 0.7
+  ) +
+  geom_point(
+    aes( shape = Platform, fill = DNA_kit, color = DNA_kit ),
+    size = 3.5,
+    stroke = 1,
+    alpha = 0.9
+  ) +
+  # facet_wrap(vars(Species), nrow = 1) +
+  scale_shape_manual(name = "Measurement", values = platform_shapes) +
+  scale_fill_manual(name = "Measurement", values = kit_colors) +
+  scale_color_manual(name = "Measurement", values = kit_colors) +
+  labs(
+    x = paste0("PCoA1 (", primary_pcoa1_percent, "%)"),
+    y = paste0("PCoA2 (", primary_pcoa2_percent, "%)")
+  ) +
+  theme_test(base_size = 10) +
+  theme(
+    aspect.ratio = 1,
+    strip.text = element_text(face = "bold"),
+    legend.position = "right",
+    legend.title = element_text(size = 9, face = "bold"),
+    legend.text = element_text(size = 9)
+  )
+
+p_fig3D_primary_pcoa
+```
+
+```{r}
+
+
+library(jbsmRpackage)
+library(officer)
+library(rvg)
+
+path = paste0(analysis_dir, "/")
+
+pptx_name = "Figure3_manuscript.pptx"
+pptx_path = paste0(path, pptx_name)
+
+figure3_pptx <- read_pptx()
+
+figure3_pptx <- figure3_pptx %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with(dml(ggobj = p_fig3A_for_main),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 7,
+            height = 3,
+            bg = "transparent"
+          ))
+
+figure3_pptx <- figure3_pptx %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with(dml(ggobj = p_fig3B_for_main),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 7,
+            height = 3,
+            bg = "transparent"
+          ))
+
+figure3_pptx <- figure3_pptx %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with(dml(ggobj = p_fig3C_for_main),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 7,
+            height = 3,
+            bg = "transparent"
+          ))
+
+figure3_pptx <- figure3_pptx %>%
+  add_slide("Title and Content", "Office Theme") %>%
+  ph_with(dml(ggobj = p_fig3D_primary_pcoa),
+          location = ph_location(
+            left = 0,
+            top = 0,
+            width = 4,
+            height = 3,
+            bg = "transparent"
+          ))
+
+print(figure3_pptx, target = pptx_path)
+```
+
+
+```
+
+## 2) 종별로 보기 
+```{r}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+```

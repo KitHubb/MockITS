@@ -1,0 +1,13 @@
+analysis_sample_id	ObservedTaxa	Shannon	sample_id	DNA_kit	replicate	preprocess_method	read_strategy	Method	taxonomy_method
+fig4_q30_PE_cutadapt_unite_blast_top1_rescue__STD	35	2.2611257193545087	STD	DNeasy	NA	Cutadapt	PE	Cutadapt_PE	UNITE
+fig4_q30_PE_cutadapt_unite_blast_top1_rescue__STQ	39	2.469215501693731	STQ	QIAamp	NA	Cutadapt	PE	Cutadapt_PE	UNITE
+fig4_q30_PE_cutadapt_unite_blast_top1_rescue__STZ	14	1.5422999143129823	STZ	Zymo	NA	Cutadapt	PE	Cutadapt_PE	UNITE
+fig4_q30_PE_itsxpress_unite_blast_top1_rescue__STD	29	2.8198651667278933	STD	DNeasy	NA	ITSxpress	PE	ITSx_PE	UNITE
+fig4_q30_PE_itsxpress_unite_blast_top1_rescue__STQ	36	3.1193343066589767	STQ	QIAamp	NA	ITSxpress	PE	ITSx_PE	UNITE
+fig4_q30_PE_itsxpress_unite_blast_top1_rescue__STZ	11	2.128922165487685	STZ	Zymo	NA	ITSxpress	PE	ITSx_PE	UNITE
+fig4_q30_SE_cutadapt_unite_blast_top1_rescue__STD	32	2.3893440955739003	STD	DNeasy	NA	Cutadapt	SE	Cutadapt_SE	UNITE
+fig4_q30_SE_cutadapt_unite_blast_top1_rescue__STQ	40	2.507697062668425	STQ	QIAamp	NA	Cutadapt	SE	Cutadapt_SE	UNITE
+fig4_q30_SE_cutadapt_unite_blast_top1_rescue__STZ	14	1.6680821443950862	STZ	Zymo	NA	Cutadapt	SE	Cutadapt_SE	UNITE
+fig4_q30_SE_itsxpress_unite_blast_top1_rescue__STD	29	2.953187082530708	STD	DNeasy	NA	ITSxpress	SE	ITSx_SE	UNITE
+fig4_q30_SE_itsxpress_unite_blast_top1_rescue__STQ	38	3.2344375721744276	STQ	QIAamp	NA	ITSxpress	SE	ITSx_SE	UNITE
+fig4_q30_SE_itsxpress_unite_blast_top1_rescue__STZ	10	2.042296217988409	STZ	Zymo	NA	ITSxpress	SE	ITSx_SE	UNITE

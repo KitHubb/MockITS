@@ -1,0 +1,14 @@
+DNA extraction kit	Preprocessing	Read	F1	Recall	FDR
+DNeasy	ITSxpress	Paired end	0.9473684210526316	0.9	0
+DNeasy	ITSxpress	Single end	0.9605263157894737	0.925	0
+DNeasy	Cutadapt	Paired end	0.9473684210526316	0.9	0
+DNeasy	Cutadapt	Single end	0.9605263157894737	0.925	0
+QIAamp	ITSxpress	Paired end	0.9736842105263158	0.95	0
+QIAamp	ITSxpress	Single end	0.9736842105263158	0.95	0
+QIAamp	Cutadapt	Paired end	0.9736842105263158	0.95	0
+QIAamp	Cutadapt	Single end	0.9736842105263158	0.95	0
+Zymo	ITSxpress	Paired end	1	1	0
+Zymo	ITSxpress	Single end	1	1	0
+Zymo	Cutadapt	Paired end	1	1	0
+Zymo	Cutadapt	Single end	1	1	0
+Total	All	All	0.9758771929824561	0.9541666666666667	0

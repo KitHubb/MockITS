@@ -1,0 +1,7 @@
+dataset	distance	factor	n_profiles	n_independent_extractions	permutation_block	marginal_R2	p	permdisp_p	q_BH
+Mock CustomDB	Bray-Curtis	DNA_kit	48	12	whole extract within replicate	0.38271900143822435	0.009259259259259259	0.6535493827160493	NA
+Mock CustomDB	Bray-Curtis	Trimm	48	12	sample_id	0.03443596126616237	1e-4	0.5649	2e-4
+Mock CustomDB	Bray-Curtis	Paired	48	12	sample_id	0.01007010464286505	0.0058	0.6587	0.0058
+Mock CustomDB	Jaccard	DNA_kit	48	12	whole extract within replicate	0.5174825174825176	0.1111111111111111	7.716049382716049e-4	NA
+Mock CustomDB	Jaccard	Trimm	48	12	sample_id	0	1	1	1
+Mock CustomDB	Jaccard	Paired	48	12	sample_id	0.006993006993006629	0.3297	0.4685	0.6594

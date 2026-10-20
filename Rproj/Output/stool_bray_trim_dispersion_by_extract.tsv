@@ -1,0 +1,7 @@
+DNA_kit	sample_id	Trimm	n_profiles	mean_distance_to_centroid
+DNeasy	STD	Cutadapt	4	0.21325762341468532
+DNeasy	STD	ITSxpress	4	0.391614043388377
+QIAamp	STQ	Cutadapt	4	0.24782789908907726
+QIAamp	STQ	ITSxpress	4	0.3562295531388605
+Zymo	STZ	Cutadapt	4	0.2990787366879141
+Zymo	STZ	ITSxpress	4	0.6079830697130555
