@@ -2,9 +2,13 @@
 
 ## Introduction
 
-This repository contains the preprocessing scripts, processed abundance tables, and manuscript figures and tables used in this study. The study compares fungal ITS analysis methods and DNA extraction kits using mock-community and human stool samples, as described in:
+This repository contains the preprocessing scripts, processed abundance tables, and manuscript figures and tables used in this study.
 
-**Kim SY et al. (2026).** *Taxon-Specific Bias in DNA Extraction and ITS2 Amplicon Sequencing of the Human Gut Mycobiome Revealed by a Whole-Cell Fungal Mock Community.* Journal of Microbiology and Biotechnology.
+The study compares fungal ITS analysis methods and DNA extraction kits using mock-community and human stool samples.
+
+**Related publication:**
+
+Kim SY et al. (2026). [Taxon-Specific Bias in DNA Extraction and ITS2 Amplicon Sequencing of the Human Gut Mycobiome Revealed by a Whole-Cell Fungal Mock Community](https://doi.org/10.4014/jmb.2611.11001). *Journal of Microbiology and Biotechnology*, 36(12): e2611001.
 
 ## Analysis overview
 
