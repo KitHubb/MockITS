@@ -2,7 +2,9 @@
 
 ## Introduction
 
-This repository contains the server preprocessing files, processed abundance tables, and manuscript figures and tables used to compare fungal ITS analysis methods and DNA extraction kits in mock-community and stool samples.
+This repository contains the preprocessing scripts, processed abundance tables, and manuscript figures and tables used in this study. The study compares fungal ITS analysis methods and DNA extraction kits using mock-community and human stool samples, as described in:
+
+**Kim SY et al. (2026).** *Taxon-Specific Bias in DNA Extraction and ITS2 Amplicon Sequencing of the Human Gut Mycobiome Revealed by a Whole-Cell Fungal Mock Community.* Journal of Microbiology and Biotechnology.
 
 ## Analysis overview
 
@@ -76,3 +78,8 @@ The previous directory layout used by the archived R scripts is documented in `R
 | Supplementary Tables S1-S7 | `Rproj/analysis/final/04_Supplementary_tables_S1-S7.Rmd` | `Rproj/results/final/Table S1.xlsx` through `Table S7.xlsx` |
 
 Rendered HTML reports are also stored in `Rproj/results/final/`. Table S8 was not generated in R and is not included in this workflow.
+
+
+## Citation
+Kim S, Rintarhat P, Kim HH, Yang JD, Lee MR, Cho Y, Jung WH, Park J.  Taxon-Specific Bias in DNA Extraction and ITS2 Amplicon Sequencing of the Human Gut Mycobiome Revealed by a Whole-Cell Fungal Mock Community.  J. Microbiol. Biotechnol. 2026;36:1-10.  https://doi.org/10.4014/jmb.2611.11001
+
